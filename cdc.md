@@ -481,6 +481,123 @@ Le backend est un monolithe modulaire : authentification, familles, profils, app
 | Content | Ressource éducative et ses droits |
 | AuditLog | Opérations sensibles |
 
+## 9.7. Conception de l'API
+
+### 9.7.1. Principes généraux
+
+| Règle | Décision |
+|---|---|
+| Style | API REST JSON, ressource au pluriel, verbe HTTP sémantique |
+| Versionnage | Préfixe d'URL `/api/v1` ; une version majeure à la fois ; période de transition annoncée pour les anciennes applications (cf. § 9.4) |
+| Format | `application/json; charset=utf-8`, dates ISO 8601 en UTC, durées en secondes, identifiants UUID v4 |
+| Pagination | Paramètres `page` et `limit` (défaut 20*, maximum 100*), réponse enveloppée avec `total` |
+| Tri et filtres | Paramètres `sort` (champ, préfixe `-` pour ordre descendant) et filtres documentés par ressource |
+| Idempotence | En-tête `Idempotency-Key` obligatoire pour toute commande à distance et tout envoi d'événements (double envoi ignoré, cf. § 8.3) |
+| Concurrence | Verrou optimiste sur les politiques : champ `version` ; mise à jour obsolète rejetée en `409 Conflict` |
+| Erreurs | Format unique d'erreur (cf. 9.7.5) |
+| Documentation | Spécification OpenAPI 3.1 générée depuis le code NestJS (`@nestjs/swagger`), servie sur `/docs` (accès restreint) |
+| Sécurité | HTTPS obligatoire, HSTS, limitation du débit (cf. § 11.1), CORS restreint à l'origine de la PWA |
+
+### 9.7.2. Authentification des appels
+
+| Client | Mécanisme | Détails |
+|---|---|---|
+| Application Android (enfant) | Jeton d'appareil | Émis lors de l'association (§ 9.7.4), stocké dans Keystore, renouvelable, révocable par le parent ; portées limitées aux endpoints `/sync/*` |
+| PWA parent et mode local protégé par PIN | JWT pair (access + refresh) | Access 15 min**, refresh 30 jours avec rotation ; e-mail/mot de passe vérifiés par NestJS (Argon2id) ; connexion Google validée via Firebase Auth côté backend (EF-AUT-10) |
+| Administration | JWT + MFA | Rôle `admin` requis ; toutes les actions passent en journal d'audit |
+
+En-tête : `Authorization: Bearer <token>`. Un jeton expiré ou révoqué renvoie `401` ; un rôle insuffisant renvoie `403`.
+
+### 9.7.3. Tableau des endpoints (MVP)
+
+| Groupe | Méthode | Endpoint | Description | Client |
+|---|---|---|---|---|
+| Santé | GET | `/api/v1/health` | État du service (sonde de déploiement, public) | — |
+| Auth | POST | `/api/v1/auth/register` | Création du compte parent (e-mail, mot de passe) | PWA |
+| Auth | POST | `/api/v1/auth/login` | Connexion e-mail/mot de passe, retourne le pair JWT | PWA |
+| Auth | POST | `/api/v1/auth/google` | Vérifie le jeton Firebase (connexion Google uniquement) et connecte ou rattache au compte existant (EF-AUT-10) | PWA |
+| Auth | POST | `/api/v1/auth/refresh` | Renouvellement par refresh token (rotation) | PWA |
+| Auth | POST | `/api/v1/auth/logout` | Révocation du refresh token courant | PWA |
+| Auth | POST | `/api/v1/auth/password/forgot` | Envoi d'un lien de réinitialisation (jeton à usage unique) | PWA |
+| Auth | POST | `/api/v1/auth/password/reset` | Réinitialisation avec le jeton reçu | PWA |
+| Auth | PATCH | `/api/v1/auth/password` | Changement de mot de passe authentifié | PWA |
+| Famille | GET | `/api/v1/family` | Foyer courant (fuseau horaire, paramètres) | PWA |
+| Famille | PATCH | `/api/v1/family` | Modification du foyer | PWA |
+| Profils | GET | `/api/v1/children` | Liste des enfants | PWA |
+| Profils | POST | `/api/v1/children` | Création d'un profil enfant | PWA |
+| Profils | GET | `/api/v1/children/{childId}` | Détail d'un profil | PWA |
+| Profils | PATCH | `/api/v1/children/{childId}` | Modification (prénom, tranche d'âge, avatar) | PWA |
+| Profils | DELETE | `/api/v1/children/{childId}` | Suppression avec purge conforme (cf. § 11) | PWA |
+| Appareils | GET | `/api/v1/devices` | Liste des appareils de la famille et état de synchronisation | PWA |
+| Appareils | GET | `/api/v1/devices/{deviceId}` | Détail d'un appareil | PWA |
+| Appareils | DELETE | `/api/v1/devices/{deviceId}` | Dissociation d'un appareil (EF-APP-06 si désinstallation guidée) | PWA |
+| Association | POST | `/api/v1/pairings` | Le parent crée une association (code ou QR) | PWA |
+| Association | GET | `/api/v1/pairings/{pairingId}` | Statut de l'association | PWA |
+| Association | DELETE | `/api/v1/pairings/{pairingId}` | Annulation de l'association | PWA |
+| Association | POST | `/api/v1/pairings/{code}/claim` | L'appareil consomme le code et reçoit son jeton d'appareil | Android |
+| Politiques | GET | `/api/v1/children/{childId}/policy` | Politique courante (applications, temps, sites, heures) | PWA |
+| Politiques | PUT | `/api/v1/children/{childId}/policy` | Remplacement complet versionné (verrou optimiste) | PWA |
+| Applications | GET | `/api/v1/devices/{deviceId}/apps` | Applications installées détectées | PWA |
+| Temps | GET | `/api/v1/children/{childId}/usage` | Agrégats de temps d'écran (filtres : période, appareil) | PWA |
+| Temps | POST | `/api/v1/children/{childId}/grants` | Temps supplémentaire accordé (avec expiration) | PWA |
+| Demandes | GET | `/api/v1/children/{childId}/requests` | Demandes de l'enfant (filtre statut) | PWA |
+| Demandes | PATCH | `/api/v1/requests/{requestId}` | Décision du parent : `{"decision":"accept"|"refuse"}` | PWA |
+| Commandes | POST | `/api/v1/commands` | Créer une commande (`lock`, `unlock`, `grant_time`, `policy_update`) ; idempotent | PWA |
+| Commandes | GET | `/api/v1/commands?status=pending` | Suivi des états (EF-CMD-02) | PWA |
+| Contenus | GET | `/api/v1/contents?ageBand=&lang=fr` | Catalogue éducatif (métadonnées + URL signée S3) | Android |
+| Contenus | GET | `/api/v1/contents/{contentId}` | Détail d'une ressource | Android |
+| Notifications | GET | `/api/v1/notifications` | Notifications in-app de la PWA | PWA |
+| Notifications | POST | `/api/v1/devices/push-tokens` | Enregistrer un jeton FCM (sans donnée sensible) | Android |
+| Synchronisation | POST | `/api/v1/sync/events` | Push des événements d'usage hors ligne (batch, idempotent) | Android |
+| Synchronisation | GET | `/api/v1/sync/changes?since={cursor}` | Pull : politique, commandes valides, contenus modifiés, curseur de reprise | Android |
+| Synchronisation | POST | `/api/v1/sync/ack` | Accusé de réception des commandes appliquées (états EF-CMD-02) | Android |
+| Admin | GET | `/api/v1/admin/families` | Recherche de foyers | Admin |
+| Admin | POST | `/api/v1/admin/families/{familyId}/suspend` | Suspension d'un foyer | Admin |
+| Admin | GET | `/api/v1/admin/audit` | Journal d'audit filtrable | Admin |
+
+### 9.7.4. Contrat de synchronisation
+
+La séquence du § 8.2 se traduit par trois appels, dans cet ordre :
+
+1. `POST /sync/events` : l'appareil envoie ses événements en attente par lots (identifiant d'événement + horodatage local + signature de lot) ; le serveur répond par les identifiants acquittés (un doublon est acquitté sans être recompté).
+2. `GET /sync/changes?since=<curseur>` : le serveur renvoie `{ policyVersion, policies[], commands[], contents[], cursor }` ; seules les données modifiées depuis le curseur sont transmises.
+3. `POST /sync/ack` : l'appareil confirme les commandes reçues et appliquées ; sans accusé, la commande reste `pending` jusqu'à expiration (EF-CMD-03/04).
+
+Aucune règle locale ne dépend du succès de ces appels : en cas d'échec, l'appareil réessaie plus tard (WorkManager) et conserve la dernière politique valide.
+
+### 9.7.5. Format d'erreur commun
+
+```json
+{
+  "error": {
+    "code": "POLICY_VERSION_CONFLICT",
+    "message": "La politique a été modifiée entre-temps.",
+    "details": { "currentVersion": 12 },
+    "traceId": "01HZ..."
+  }
+}
+```
+
+| Code HTTP | Cas | Exemples de `code` |
+|---|---|---|
+| 400 | Requête invalide | `VALIDATION_FAILED` |
+| 401 | Non authentifié ou jeton expiré/révoqué | `TOKEN_EXPIRED`, `DEVICE_REVOKED` |
+| 403 | Droits insuffisants (hors périmètre familial) | `FORBIDDEN` |
+| 404 | Ressource inexistante ou hors de la famille appelante | `NOT_FOUND` |
+| 409 | Conflit (version obsolète, doublon) | `POLICY_VERSION_CONFLICT`, `ALREADY_EXISTS` |
+| 410 | Association expirée | `PAIRING_EXPIRED` |
+| 422 | Sémantiquement invalide (enfant hors tranche d'âge) | `AGE_BAND_MISMATCH` |
+| 429 | Limite de débit atteinte (avec `Retry-After`) | `RATE_LIMITED` |
+| 500 | Erreur interne (message générique, `traceId` pour le support) | `INTERNAL` |
+
+Les réponses `404` sont utilisées plutôt que `403` lorsqu'une ressource appartient à une autre famille, afin de ne pas révéler son existence.
+
+### 9.7.6. Livrables de conception API
+
+- Spécification OpenAPI 3.1 (`openapi.yaml`) versionnée dans le dépôt, source de vérité pour la PWA, Flutter et Kotlin (génération de clients typés).
+- Collection de tests d'intégration couvrant l'authentification, la synchronisation et les conflits (cf. chapitre 14 : « Tests d'intégration de l'API et de la synchronisation »).
+- Jeu de données de recette (famille fictive, deux appareils, politique type).
+
 # 10. Identité visuelle et expérience utilisateur
 
 TILOO utilise le système de design nommé Loutri dans les documents de conception : une mascotte loutre, un univers lagon doux et une approche Material 3 adaptée aux familles.
