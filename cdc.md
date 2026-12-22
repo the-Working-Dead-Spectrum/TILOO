@@ -13,8 +13,8 @@ Le présent cahier des charges définit les besoins fonctionnels, les exigences 
 | MVP | Navigateur et éducatif incertains | Navigateur, éducatif et demandes inclus |
 | Mode renforcé | Prévu au MVP selon le prototype | Hors MVP, conditionné à une approbation de Google |
 | Blocage en mode standard | Mécanisme non défini | Mécanisme défini et à valider en phase 0 |
-| Création de compte | E-mail et/ou téléphone | E-mail uniquement au MVP |
-| Portail Web | Nuxt 3 | Nuxt 4 |
+| Création de compte | E-mail et/ou téléphone | E-mail, mot de passe ou connexion Google (Firebase Auth) au MVP |
+| Portail Web | Nuxt 3 | PWA parent mobile first sous Nuxt 4 |
 
 ## 1.2. Conventions
 
@@ -75,7 +75,7 @@ Cette comparaison reprend l'étude produit et doit être réactualisée avant le
 ## 3.1. Inclus
 
 - Une application Android unique, avec l'espace enfant et le mode parent local.
-- Un portail Web responsive pour le parent.
+- Un portail Web parent sous forme de PWA responsive, conçue en priorité pour mobile.
 - Un serveur central, une API et une base de données.
 - Un stockage local et un fonctionnement hors ligne.
 - Un navigateur sécurisé intégré.
@@ -177,7 +177,7 @@ Les appels d'urgence restent toujours possibles. Aucune règle, panne ou expirat
 
 ## 6.1. Première mise en route
 
-1. Le parent crée son compte sur le portail et confirme son adresse e-mail.
+1. Le parent crée son compte sur la PWA (adresse e-mail et mot de passe vérifiés, ou connexion Google via Firebase Auth) et se connecte ; aucune donnée familiale n'est accessible sans authentification.
 2. Il accepte les conditions et la politique de confidentialité.
 3. Il crée un ou plusieurs profils enfants.
 4. Il installe TILOO sur l'appareil et scanne le QR code temporaire.
@@ -205,6 +205,8 @@ Les appels d'urgence restent toujours possibles. Aucune règle, panne ou expirat
 
 ## 7.1. Compte et authentification
 
+L'authentification du parent est obligatoire : aucune donnée familiale (profils, appareils, règles, statistiques, demandes) n'est accessible sans une session parentale authentifiée, dans la PWA comme depuis le mode parent local.
+
 | ID | Exigence | Priorité |
 |---|---|---|
 | EF-AUT-01 | Inscription par adresse e-mail et mot de passe, avec vérification de l'adresse | MVP |
@@ -215,8 +217,10 @@ Les appels d'urgence restent toujours possibles. Aucune règle, panne ou expirat
 | EF-AUT-06 | Liste des sessions ouvertes et fermeture à distance | MVP |
 | EF-AUT-07 | Nouvelle authentification pour les opérations sensibles | MVP |
 | EF-AUT-08 | Suppression du compte et des données depuis le portail | MVP |
-| EF-AUT-09 | Invitation d'un second responsable | V1.5 |
-| EF-AUT-10 | Inscription par numéro de téléphone, après validation juridique | Conditionnel |
+| EF-AUT-09 | Connexion via Google limitée à Firebase Authentication (Google Sign-In) ; aucun autre fournisseur externe ni service Firebase d'identité | MVP |
+| EF-AUT-10 | Vérification du jeton Firebase côté backend NestJS ; un compte Google déjà lié à un e-mail existant est rattaché à ce compte plutôt que dupliqué | MVP |
+| EF-AUT-11 | Invitation d'un second responsable | V1.5 |
+| EF-AUT-12 | Inscription par numéro de téléphone, après validation juridique | Conditionnel |
 
 ## 7.2. Famille et profils enfants
 
@@ -415,10 +419,11 @@ La géolocalisation est exclue du MVP. Son ajout en V1.5 est conditionné à une
 | Cœur Android | Kotlin | Launcher, moteur de règles, mesure, blocage, synchronisation |
 | Base locale | Room (SQLite) | Source unique des données sur l'appareil |
 | Navigateur | WebView pilotée en Kotlin | Filtrage des sites |
-| Portail Parent et administration | Nuxt 4 / Vue 3 | Interfaces Web responsives |
+| Portail Parent et administration | Nuxt 4 / Vue 3 | PWA parent responsive en priorité mobile et interface d'administration Web |
 | Backend | NestJS / TypeScript | API REST, règles métier, droits |
 | Base centrale | PostgreSQL | Données de référence |
 | Fichiers | Stockage compatible S3 | Contenus éducatifs |
+| Authentification Google | Firebase Authentication | Connexion via Google uniquement ; e-mail/mot de passe gérés par le backend |
 | Signaux | Firebase Cloud Messaging | Réveil de l'appareil, sans donnée sensible |
 
 ## 9.2. Répartition entre Flutter et Kotlin
@@ -509,6 +514,7 @@ Les polices et les illustrations sont intégrées à l'application pour fonction
 - Échanges chiffrés par HTTPS (TLS 1.2 au minimum).
 - Jetons courts et révocables ; clés d'appareil protégées par Android Keystore.
 - Contrôle côté serveur de l'appartenance à la famille pour chaque requête.
+- Seule la connexion via Google s'appuie sur Firebase Authentication ; les identifiants e-mail et mot de passe restent gérés par le backend (Argon2id). Les données transmises à Google sont limitées au strict nécessaire et sont examinées dans le dossier ARTCI.
 - Chiffrement au repos des données sensibles et des sauvegardes.
 - Limitation du débit des API.
 - Revue de sécurité fondée sur OWASP MASVS et ASVS avant le pilote.
@@ -518,6 +524,7 @@ Les polices et les illustrations sont intégrées à l'application pour fonction
 | Donnée | Finalité | Conservation proposée* |
 |---|---|---|
 | E-mail du parent | Compte et sécurité | Durée du compte |
+| Identifiant Google (si connexion via Google) | Authentification | Durée du compte |
 | Pseudonyme, avatar, tranche d'âge | Personnalisation | Durée du profil |
 | Liste des applications | Règles | Mise à jour continue |
 | Durées d'utilisation détaillées | Statistiques | 90 jours |
@@ -560,6 +567,9 @@ Ce chapitre ne constitue pas un avis juridique. Les délais de l'ARTCI doivent �
 | ENF-08 | Temps de réponse de l'API (95e centile) | 800 ms au plus |
 | ENF-09 | Disponibilité mensuelle du service | 99 % |
 | ENF-10 | Langue | Français au MVP ; architecture prête pour d'autres langues |
+| ENF-11 | PWA parent responsive | Mobile first : interface conçue et testée d'abord pour les écrans de téléphone (360 dp), puis adaptée tablette et ordinateur |
+| ENF-12 | Installabilité de la PWA | Manifeste, HTTPS et mode hors ligne minimal (dernières données consultées) ; installation possible sur l'écran d'accueil du parent |
+| ENF-13 | Authentification obligatoire | Toute page parentale non authentifiée redirige vers la connexion ; session expirée après inactivité prolongée |
 
 Une panne du serveur ne doit jamais lever les restrictions ni bloquer les urgences.
 
@@ -605,6 +615,9 @@ L'équipe, le calendrier et le budget ne sont pas encore définis. Ils sont chif
 | R-13 | Retirer une autorisation indispensable | Le parent est averti à la synchronisation |
 | R-14 | Installer une nouvelle application | Bloquée par défaut |
 | R-15 | Retirer un appareil depuis le portail | Accès révoqué et données effacées à la réception |
+| R-16 | Ouvrir une page parentale sans être connecté | Redirection vers la connexion, aucune donnée affichée |
+| R-17 | Se connecter via Google (Firebase Auth) avec un compte existant | Session ouverte, aucun doublon de compte |
+| R-18 | Utiliser la PWA sur téléphone 360 dp puis sur tablette et ordinateur | Interface adaptée à chaque écran, zones tactiles conservées |
 
 ## 14.2. Plan de tests
 
@@ -651,6 +664,8 @@ L'équipe, le calendrier et le budget ne sont pas encore définis. Ils sont chif
 - Appareil partagé avec mode parent protégé par PIN.
 - MVP incluant la sélection éducative, le navigateur sécurisé et les demandes de l'enfant.
 - Produit gratuit, Android uniquement pour les appareils.
+- Authentification obligatoire du parent sur la PWA ; connexion via Google assurée par Firebase Authentication, uniquement pour ce fournisseur.
+- Version parent livrée sous forme de PWA responsive mobile first.
 
 ## 17.2. Propositions à confirmer
 
@@ -677,6 +692,7 @@ Toutes les valeurs marquées d'un astérisque sont des propositions de travail :
 | Launcher | Écran d'accueil Android |
 | Lock Task Mode | Mode kiosque limitant l'appareil aux applications autorisées |
 | MVP | Première version utilisable, limitée à l'essentiel |
+| PWA | Application Web progressive, installable et adaptative, utilisée pour la version parent |
 | PIN | Code numérique secret |
 | Platform Channels | Communication entre Flutter et le code natif |
 | Room | Bibliothèque Android pour la base locale SQLite |
