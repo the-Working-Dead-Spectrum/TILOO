@@ -690,6 +690,41 @@ Ce chapitre ne constitue pas un avis juridique. Les délais de l'ARTCI doivent �
 
 Une panne du serveur ne doit jamais lever les restrictions ni bloquer les urgences.
 
+## 12.4. Dépôt Git et intégration continue
+
+### 12.4.1. Dépôts attendus
+
+| Dépôt | Contenu |
+|---|---|
+| `tiloo-docs` | Cahier des charges, maquettes, décisions (ce document) |
+| `tiloo-api` | Backend NestJS, migrations PostgreSQL, OpenAPI |
+| `tiloo-parent-pwa` | PWA parent Nuxt 4 (mobile first) |
+| `tiloo-android` | Application enfant Kotlin (launcher, blocage, synchronisation) |
+
+### 12.4.2. Conventions de branches
+
+- Branche protégée : `main` (toujours déployable) ; aucune poussée directe, passage obligatoire par Pull Request.
+- Branches de travail : `feature/<sujet>` (ex. `feature/auth-parent`), `fix/<sujet>`, `chore/<sujet>`.
+- Une Pull Request = une fonctionnalité ou une correction ; revue obligatoire par au moins un pair ; vérifications CI au vert avant fusion.
+- Fusion en squash pour garder un historique linéaire ; la branche est supprimée après fusion.
+
+### 12.4.3. Commits
+
+Format conventionnel : `<type>(<portée>): <description>` — types : `feat`, `fix`, `docs`, `refactor`, `test`, `chore`. Description en français, impératif, 72 caractères au plus.
+
+### 12.4.4. Pipeline d'intégration continue (CI) minimal
+
+| Étape | Outil | Déclencheur |
+|---|---|---|
+| Lint et formatage | ESLint / ktlint | À chaque commit de la PR |
+| Tests unitaires avec couverture | Jest (API, PWA) / JUnit (Android) | À chaque commit de la PR |
+| Tests d'intégration API | Conteneurs PostgreSQL de test | À chaque commit de la PR |
+| Vérification OpenAPI | `openapi-typescript` / diff du schéma | À chaque PR touchant l'API |
+| Build | Vite/Nuxt, Gradle, Docker | À chaque PR et sur `main` |
+| Déploiement préproduction | Environnement isolé | Après fusion sur `main` |
+
+Les identifiants (base de données, clés Firebase, jetons) sont injectés via secrets du fournisseur CI ; aucun secret n'est commité. Les modifications du cahier des charges suivent le même circuit : branche dédiée, Pull Request, relecture.
+
 # 13. Organisation et phases
 
 ## 13.1. Phasage
