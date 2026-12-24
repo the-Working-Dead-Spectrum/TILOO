@@ -1,0 +1,323 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Family {
+  id                String   @id(default: uuid()) @db.Uuid
+  name              String?
+  timezone          String   @default("UTC")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  guardians         Guardian[]
+  children          Child[]
+  devices           Device[]
+  policies          Policy[]
+  auditLogs         AuditLog[]
+  pairingCodes      PairingCode[]
+}
+
+model Guardian {
+  id                String   @id(default: uuid()) @db.Uuid
+  email             String   @unique
+  passwordHash      String
+  familyId          String   @db.Uuid
+  family            Family   @relation(fields: [familyId], references: [id])
+  role              String   @default("PARENT")
+  isActive          Boolean  @default(true)
+  mfaEnabled        Boolean  @default(false)
+  mfaSecret         String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  lastLoginAt       DateTime?
+  sessions          Session[]
+  passwordResets    PasswordReset[]
+  auditLogs         AuditLog[]
+}
+
+model Session {
+  id          String   @id(default: uuid()) @db.Uuid
+  guardianId  String   @db.Uuid
+  guardian    Guardian @relation(fields: [guardianId], references: [id])
+  refreshToken String  @unique
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+  revokedAt   DateTime?
+}
+
+model PasswordReset {
+  id        String   @id(default: uuid()) @db.Uuid
+  guardianId String  @db.Uuid
+  guardian  Guardian @relation(fields: [guardianId], references: [id])
+  token     String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+}
+
+model Child {
+  id          String   @id(default: uuid()) @db.Uuid
+  familyId    String   @db.Uuid
+  family      Family   @relation(fields: [familyId], references: [id])
+  pseudonym   String
+  avatar      String?
+  ageBand     String   @default("6-9")
+  language    String   @default("fr")
+  profileCode String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  devices     DeviceProfile[]
+  policies    Policy[]
+  appRules    AppRule[]
+  timeGrants  TimeGrant[]
+  requests    ChildRequest[]
+  usageSessions UsageSession[]
+}
+
+model Device {
+  id          String   @id(default: uuid()) @db.Uuid
+  familyId    String   @db.Uuid
+  family      Family   @relation(fields: [familyId], references: [id])
+  name        String
+  deviceToken String   @unique
+  isActive    Boolean  @default(true)
+  lastSyncAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  profiles    DeviceProfile[]
+  pushTokens  PushToken[]
+  commands    Command[]
+  events      SyncEvent[]
+}
+
+model DeviceProfile {
+  id        String   @id(default: uuid()) @db.Uuid
+  deviceId  String   @db.Uuid
+  device    Device   @relation(fields: [deviceId], references: [id])
+  childId   String   @db.Uuid
+  child     Child    @relation(fields: [childId], references: [id])
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  @@unique([deviceId, childId])
+}
+
+model Policy {
+  id          String   @id(default: uuid()) @db.Uuid
+  childId     String   @db.Uuid
+  child       Child    @relation(fields: [childId], references: [id])
+  familyId    String   @db.Uuid
+  family      Family   @relation(fields: [familyId], references: [id])
+  version     Int      @default(1)
+  status      String   @default("DRAFT")
+  publishedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  appRules    AppRule[]
+  siteRules   SiteRule[]
+  auditLogs   AuditLog[]
+}
+
+model AppRule {
+  id        String   @id(default: uuid()) @db.Uuid
+  policyId  String   @db.Uuid
+  policy    Policy   @relation(fields: [policyId], references: [id])
+  childId   String   @db.Uuid
+  child     Child    @relation(fields: [childId], references: [id])
+  appName   String
+  packageName String?
+  state     String   @default("BLOCKED")
+  dailyLimit Int?    @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model InstalledApp {
+  id          String   @id(default: uuid()) @db.Uuid
+  deviceId    String   @db.Uuid
+  device      Device   @relation(fields: [deviceId], references: [id])
+  appName     String
+  packageName String
+  isLaunchable Boolean @default(true)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+}
+
+model UsageSession {
+  id        String   @id(default: uuid()) @db.Uuid
+  childId   String   @db.Uuid
+  child     Child    @relation(fields: [childId], references: [id])
+  deviceId  String   @db.Uuid
+  device    Device   @relation(fields: [deviceId], references: [id])
+  appName   String?
+  startAt   DateTime
+  endAt     DateTime?
+  duration  Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model TimeGrant {
+  id        String   @id(default: uuid()) @db.Uuid
+  childId   String   @db.Uuid
+  child     Child    @relation(fields: [childId], references: [id])
+  grantedBy String   @db.Uuid
+  guardian  Guardian @relation(fields: [grantedBy], references: [id])
+  minutes   Int
+  expiresAt DateTime
+  isUsed    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model ChildRequest {
+  id        String   @id(default: uuid()) @db.Uuid
+  childId   String   @db.Uuid
+  child     Child    @relation(fields: [childId], references: [id])
+  type      String   @default("TIME")
+  status    String   @default("PENDING")
+  decision  String?
+  decidedAt DateTime?
+  decidedBy String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Command {
+  id          String   @id(default: uuid()) @db.Uuid
+  deviceId    String   @db.Uuid
+  device      Device   @relation(fields: [deviceId], references: [id])
+  type        String   @default("LOCK")
+  status      String   @default("PENDING")
+  result      String?
+  expiresAt   DateTime
+  policyVersion String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  acks        CommandAck[]
+}
+
+model CommandAck {
+  id        String   @id(default: uuid()) @db.Uuid
+  commandId String   @db.Uuid
+  command   Command  @relation(fields: [commandId], references: [id])
+  deviceId  String   @db.Uuid
+  acknowledgedAt DateTime @default(now())
+  @@unique([commandId, deviceId])
+}
+
+model SiteRule {
+  id        String   @id(default: uuid()) @db.Uuid
+  policyId  String   @db.Uuid
+  policy    Policy   @relation(fields: [policyId], references: [id])
+  url       String
+  state     String   @default("ALLOWED")
+  createdAt DateTime @default(now())
+}
+
+model Content {
+  id          String   @id(default: uuid()) @db.Uuid
+  title       String
+  description String?
+  category    String
+  ageBand     String
+  language    String   @default("fr")
+  url         String
+  rightsProof String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model PushToken {
+  id        String   @id(default: uuid()) @db.Uuid
+  deviceId  String   @db.Uuid
+  device    Device   @relation(fields: [deviceId], references: [id])
+  token     String   @unique
+  createdAt DateTime @default(now())
+}
+
+model SyncEvent {
+  id        String   @id(default: uuid()) @db.Uuid
+  deviceId  String   @db.Uuid
+  device    Device   @relation(fields: [deviceId], references: [id])
+  type      String
+  occurredAt DateTime
+  schemaVersion String @default("1")
+  payload   Json
+  processedAt DateTime?
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id(default: uuid()) @db.Uuid
+  familyId  String?   @db.Uuid
+  family    Family?   @relation(fields: [familyId], references: [id])
+  guardianId String?  @db.Uuid
+  guardian  Guardian? @relation(fields: [guardianId], references: [id])
+  action    String
+  entity    String?
+  entityId  String?
+  details   Json?
+  createdAt DateTime @default(now())
+}
+
+model PairingCode {
+  id        String   @id(default: uuid()) @db.Uuid
+  familyId  String   @db.Uuid
+  family    Family   @relation(fields: [familyId], references: [id])
+  code      String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  usedByDeviceId String?
+  createdAt DateTime @default(now())
+}
+
+model Outbox {
+  id        String   @id(default: uuid()) @db.Uuid
+  aggregateType String
+  aggregateId   String
+  type        String
+  payload     Json
+  published   Boolean  @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime @default(now())
+}
+
+model Activity {
+  id        String   @id(default: uuid()) @db.Uuid
+  childId   String   @db.Uuid
+  child     Child    @relation(fields: [childId], references: [id])
+  deviceId  String   @db.Uuid
+  device    Device   @relation(fields: [deviceId], references: [id])
+  type      String
+  occurredAt DateTime
+  payload   Json
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id(default: uuid()) @db.Uuid
+  guardianId String?  @db.Uuid
+  guardian  Guardian? @relation(fields: [guardianId], references: [id])
+  deviceId  String?   @db.Uuid
+  device    Device?   @relation(fields: [deviceId], references: [id])
+  type      String
+  title     String
+  body      String
+  isRead    Boolean   @default(false)
+  createdAt DateTime @default(now())
+}
+
+model ContentProgress {
+  id        String   @id(default: uuid()) @db.Uuid
+  childId   String   @db.Uuid
+  child     Child    @relation(fields: [childId], references: [id])
+  contentId String   @db.Uuid
+  content   Content  @relation(fields: [contentId], references: [id])
+  progress  Int      @default(0)
+  completedAt DateTime?
+  createdAt DateTime @default(now())
+}

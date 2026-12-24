@@ -1,0 +1,100 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  UseGuards,
+  Request,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { ChildService } from '../application/child.service.js';
+import {
+  ChildDto,
+  CreateChildDto,
+  UpdateChildDto,
+} from './dtos/child.dto.js';
+import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
+import { JwtAuthGuard } from '../../../shared/infrastructure/auth/guards/jwt-auth.guard.js';
+import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
+
+@ApiTags('children')
+@Controller('api/v1/children')
+@UseGuards(JwtAuthGuard)
+@ApiBearerAuth()
+export class ChildrenController {
+  constructor(private readonly childService: ChildService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'List children' })
+  @ApiResponse({ status: 200, type: [ChildDto] })
+  async list(@Request() req: AuthenticatedRequest): Promise<ChildDto[]> {
+    const children = await this.childService.listByFamily(req.user!.familyId);
+    return children.map((c) => this.toDto(c));
+  }
+
+  @Post()
+  @ApiOperation({ summary: 'Create child profile' })
+  @ApiResponse({ status: 201, type: ChildDto })
+  async create(
+    @Request() req: AuthenticatedRequest,
+    @Body(new ValidationPipe()) dto: CreateChildDto,
+  ): Promise<ChildDto> {
+    const child = await this.childService.create({
+      familyId: req.user!.familyId,
+      pseudonym: dto.pseudonym,
+      avatar: dto.avatar,
+      ageBand: dto.ageBand,
+      language: dto.language ?? 'fr',
+    });
+    return this.toDto(child);
+  }
+
+  @Get(':childId')
+  @ApiOperation({ summary: 'Get child by ID' })
+  @ApiResponse({ status: 200, type: ChildDto })
+  async getById(@Param('childId') childId: string): Promise<ChildDto> {
+    const child = await this.childService.getById(childId);
+    return this.toDto(child);
+  }
+
+  @Patch(':childId')
+  @ApiOperation({ summary: 'Update child' })
+  @ApiResponse({ status: 200, type: ChildDto })
+  async update(
+    @Param('childId') childId: string,
+    @Body(new ValidationPipe()) dto: UpdateChildDto,
+  ): Promise<ChildDto> {
+    const child = await this.childService.update(childId, {
+      pseudonym: dto.pseudonym,
+      avatar: dto.avatar,
+      ageBand: dto.ageBand,
+      language: dto.language,
+      isActive: dto.isActive,
+    });
+    return this.toDto(child);
+  }
+
+  @Delete(':childId')
+  @ApiOperation({ summary: 'Delete child profile' })
+  @ApiResponse({ status: 200, description: 'Deleted' })
+  async remove(@Param('childId') childId: string): Promise<void> {
+    await this.childService.remove(childId);
+  }
+
+  private toDto(child: any): ChildDto {
+    return {
+      id: child.id,
+      pseudonym: child.pseudonym,
+      avatar: child.avatar,
+      ageBand: child.ageBand,
+      language: child.language,
+      profileCode: child.profileCode,
+      isActive: child.isActive,
+      createdAt: child.createdAt,
+      updatedAt: child.updatedAt,
+    };
+  }
+}

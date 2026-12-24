@@ -1,0 +1,103 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Body,
+  Param,
+  UseGuards,
+  Request,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { NotificationsService } from '../application/notifications.service.js';
+import {
+  NotificationDto,
+  CreateNotificationDto,
+  PushTokenDto,
+  CreatePushTokenDto,
+} from './dtos/notifications.dto.js';
+import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
+import { JwtAuthGuard } from '../../../shared/infrastructure/auth/guards/jwt-auth.guard.js';
+import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
+
+@ApiTags('notifications')
+@Controller('api/v1/notifications')
+@UseGuards(JwtAuthGuard)
+@ApiBearerAuth()
+export class NotificationsController {
+  constructor(private readonly notificationsService: NotificationsService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'List notifications for guardian' })
+  @ApiResponse({ status: 200, type: [NotificationDto] })
+  async list(@Request() req: AuthenticatedRequest): Promise<NotificationDto[]> {
+    const notifications = await this.notificationsService.listByGuardian(req.user!.sub);
+    return notifications.map((n) => this.toDto(n));
+  }
+
+  @Get('device/:deviceId')
+  @ApiOperation({ summary: 'List notifications for device' })
+  @ApiResponse({ status: 200, type: [NotificationDto] })
+  async listByDevice(@Param('deviceId') deviceId: string): Promise<NotificationDto[]> {
+    const notifications = await this.notificationsService.listByDevice(deviceId);
+    return notifications.map((n) => this.toDto(n));
+  }
+
+  @Post()
+  @ApiOperation({ summary: 'Create notification' })
+  @ApiResponse({ status: 201, type: NotificationDto })
+  async create(
+    @Body(new ValidationPipe()) dto: CreateNotificationDto,
+  ): Promise<NotificationDto> {
+    const notification = await this.notificationsService.create({
+      guardianId: dto.guardianId,
+      deviceId: dto.deviceId,
+      type: dto.type,
+      title: dto.title,
+      body: dto.body,
+    });
+    return this.toDto(notification);
+  }
+
+  @Patch(':notificationId/read')
+  @ApiOperation({ summary: 'Mark notification as read' })
+  @ApiResponse({ status: 200, description: 'Marked' })
+  async markRead(@Param('notificationId') notificationId: string): Promise<void> {
+    await this.notificationsService.markRead(notificationId);
+  }
+
+  @Post('push-tokens')
+  @ApiOperation({ summary: 'Register push token' })
+  @ApiResponse({ status: 201, type: PushTokenDto })
+  async registerPushToken(
+    @Body(new ValidationPipe()) dto: CreatePushTokenDto,
+  ): Promise<PushTokenDto> {
+    const token = await this.notificationsService.registerPushToken({
+      deviceId: dto.deviceId,
+      token: dto.token,
+    });
+    return this.toPushTokenDto(token);
+  }
+
+  private toDto(notification: any): NotificationDto {
+    return {
+      id: notification.id,
+      guardianId: notification.guardianId,
+      deviceId: notification.deviceId,
+      type: notification.type,
+      title: notification.title,
+      body: notification.body,
+      isRead: notification.isRead,
+      createdAt: notification.createdAt,
+    };
+  }
+
+  private toPushTokenDto(token: any): PushTokenDto {
+    return {
+      id: token.id,
+      deviceId: token.deviceId,
+      token: token.token,
+      createdAt: token.createdAt,
+    };
+  }
+}

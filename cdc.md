@@ -14,7 +14,7 @@ Le présent cahier des charges définit les besoins fonctionnels, les exigences 
 | Mode renforcé | Prévu au MVP selon le prototype | Hors MVP, conditionné à une approbation de Google |
 | Blocage en mode standard | Mécanisme non défini | Mécanisme défini et à valider en phase 0 |
 | Création de compte | E-mail et/ou téléphone | E-mail, mot de passe ou connexion Google (Firebase Auth) au MVP |
-| Portail Web | Nuxt 3 | PWA parent mobile first sous Nuxt 4 |
+| Portail Web | Nuxt 3 | PWA parent desktop first sous Nuxt 4 |
 
 ## 1.2. Conventions
 
@@ -80,7 +80,7 @@ Cette comparaison reprend l'étude produit et doit être réactualisée avant le
 - Un stockage local et un fonctionnement hors ligne.
 - Un navigateur sécurisé intégré.
 - Un espace éducatif et ludique.
-- Une interface d'administration.
+- Interface d'administration.
 
 ## 3.2. Exclus
 
@@ -352,7 +352,7 @@ Contenu minimal du MVP, proposé* :
 | ID | Exigence | Priorité |
 |---|---|---|
 | EF-CMD-01 | Verrouiller l'espace enfant, réactiver, ajouter du temps, modifier les règles | MVP |
-| EF-CMD-02 | États : en attente, reçue, appliquée, refusée, expirée, en échec | MVP |
+| EF-CMD-02 | États : PENDING, DELIVERED, APPLIED, FAILED, EXPIRED, CANCELLED | MVP |
 | EF-CMD-03 | Expiration par défaut après 24* heures | MVP |
 | EF-CMD-04 | Aucune action annoncée comme réalisée sans confirmation de l'appareil | MVP |
 
@@ -421,6 +421,7 @@ La géolocalisation est exclue du MVP. Son ajout en V1.5 est conditionné à une
 | Navigateur | WebView pilotée en Kotlin | Filtrage des sites |
 | Portail Parent et administration | Nuxt 4 / Vue 3 | PWA parent responsive en priorité mobile et interface d'administration Web |
 | Backend | NestJS / TypeScript | API REST, règles métier, droits |
+| ORM | Prisma | Accès aux données, migrations versionnées, implémentation des repositories |
 | Base centrale | PostgreSQL | Données de référence |
 | Fichiers | Stockage compatible S3 | Contenus éducatifs |
 | Authentification Google | Firebase Authentication | Connexion via Google uniquement ; e-mail/mot de passe gérés par le backend |
@@ -456,7 +457,7 @@ Le backend est un monolithe modulaire : authentification, familles, profils, app
 
 ## 9.5. Environnements et exploitation
 
-- Trois environnements : développement, recette et production.
+- Quatre environnements : Développement, Test, Staging, Production.
 - Intégration continue avec tests automatiques sur chaque modification.
 - Sauvegarde quotidienne chiffrée et test de restauration trimestriel*.
 - Supervision des erreurs sans donnée personnelle dans les journaux.
@@ -490,11 +491,11 @@ Le backend est un monolithe modulaire : authentification, familles, profils, app
 | Style | API REST JSON, ressource au pluriel, verbe HTTP sémantique |
 | Versionnage | Préfixe d'URL `/api/v1` ; une version majeure à la fois ; période de transition annoncée pour les anciennes applications (cf. § 9.4) |
 | Format | `application/json; charset=utf-8`, dates ISO 8601 en UTC, durées en secondes, identifiants UUID v4 |
-| Pagination | Paramètres `page` et `limit` (défaut 20*, maximum 100*), réponse enveloppée avec `total` |
+| Pagination | Pagination par curseur privilégiée pour les historiques volumineux et les flux d'événements ; paramètres `page` et `limit` (défaut 20*, maximum 100*) pour les listes simples, réponse enveloppée avec `total` |
 | Tri et filtres | Paramètres `sort` (champ, préfixe `-` pour ordre descendant) et filtres documentés par ressource |
 | Idempotence | En-tête `Idempotency-Key` obligatoire pour toute commande à distance et tout envoi d'événements (double envoi ignoré, cf. § 8.3) |
 | Concurrence | Verrou optimiste sur les politiques : champ `version` ; mise à jour obsolète rejetée en `409 Conflict` |
-| Erreurs | Format unique d'erreur (cf. 9.7.5) |
+| Erreurs | Format RFC 9457 – Problem Details for HTTP APIs (cf. 9.7.5) |
 | Documentation | Spécification OpenAPI 3.1 générée depuis le code NestJS (`@nestjs/swagger`), servie sur `/docs` (accès restreint) |
 | Sécurité | HTTPS obligatoire, HSTS, limitation du débit (cf. § 11.1), CORS restreint à l'origine de la PWA |
 
@@ -503,7 +504,7 @@ Le backend est un monolithe modulaire : authentification, familles, profils, app
 | Client | Mécanisme | Détails |
 |---|---|---|
 | Application Android (enfant) | Jeton d'appareil | Émis lors de l'association (§ 9.7.4), stocké dans Keystore, renouvelable, révocable par le parent ; portées limitées aux endpoints `/sync/*` |
-| PWA parent et mode local protégé par PIN | JWT pair (access + refresh) | Access 15 min**, refresh 30 jours avec rotation ; e-mail/mot de passe vérifiés par NestJS (Argon2id) ; connexion Google validée via Firebase Auth côté backend (EF-AUT-10) |
+| PWA parent et mode local protégé par PIN | JWT Bearer (access + refresh) | Access 15 min**, refresh 30 jours avec rotation, transmis en en-tête Authorization ; e-mail/mot de passe vérifiés par NestJS (Argon2id) ; connexion Google validée via Firebase Auth côté backend (EF-AUT-10) |
 | Administration | JWT + MFA | Rôle `admin` requis ; toutes les actions passent en journal d'audit |
 
 En-tête : `Authorization: Bearer <token>`. Un jeton expiré ou révoqué renvoie `401` ; un rôle insuffisant renvoie `403`.
@@ -567,16 +568,27 @@ Aucune règle locale ne dépend du succès de ces appels : en cas d'échec, l'ap
 
 ### 9.7.5. Format d'erreur commun
 
+Les erreurs HTTP suivent le format RFC 9457 – Problem Details for HTTP APIs.
+
+Exemple :
+
 ```json
 {
-  "error": {
-    "code": "POLICY_VERSION_CONFLICT",
-    "message": "La politique a été modifiée entre-temps.",
-    "details": { "currentVersion": 12 },
-    "traceId": "01HZ..."
-  }
+  "type": "https://api.tiloo.app/errors/policy-version-conflict",
+  "title": "Conflit de version",
+  "status": 409,
+  "detail": "La politique a été modifiée entre-temps.",
+  "code": "POLICY_VERSION_CONFLICT"
 }
 ```
+
+Les erreurs ne doivent jamais exposer :
+
+- Les traces d'exécution.
+- Les requêtes SQL.
+- Les secrets.
+- Les tokens.
+- Les informations internes de l'infrastructure.
 
 | Code HTTP | Cas | Exemples de `code` |
 |---|---|---|
@@ -588,7 +600,7 @@ Aucune règle locale ne dépend du succès de ces appels : en cas d'échec, l'ap
 | 410 | Association expirée | `PAIRING_EXPIRED` |
 | 422 | Sémantiquement invalide (enfant hors tranche d'âge) | `AGE_BAND_MISMATCH` |
 | 429 | Limite de débit atteinte (avec `Retry-After`) | `RATE_LIMITED` |
-| 500 | Erreur interne (message générique, `traceId` pour le support) | `INTERNAL` |
+| 500 | Erreur interne (message générique) | `INTERNAL` |
 
 Les réponses `404` sont utilisées plutôt que `403` lorsqu'une ressource appartient à une autre famille, afin de ne pas révéler son existence.
 
@@ -597,6 +609,17 @@ Les réponses `404` sont utilisées plutôt que `403` lorsqu'une ressource appar
 - Spécification OpenAPI 3.1 (`openapi.yaml`) versionnée dans le dépôt, source de vérité pour la PWA, Flutter et Kotlin (génération de clients typés).
 - Collection de tests d'intégration couvrant l'authentification, la synchronisation et les conflits (cf. chapitre 14 : « Tests d'intégration de l'API et de la synchronisation »).
 - Jeu de données de recette (famille fictive, deux appareils, politique type).
+
+### 9.7.7. Temps réel (WebSocket)
+
+Le portail parent consomme une connexion WebSocket pour recevoir en temps réel :
+
+- Les nouvelles demandes de l'enfant.
+- Les changements de statut des commandes à distance (en attente, reçue, appliquée, échouée, expirée).
+- Les alertes d'appareil (non synchronisé depuis 48 heures).
+- Les notifications générales.
+
+Le portail se reconnecte automatiquement après une coupure et bascule sur un polling HTTP périodique si le WebSocket est indisponible.
 
 # 10. Identité visuelle et expérience utilisateur
 
@@ -684,8 +707,9 @@ Ce chapitre ne constitue pas un avis juridique. Les délais de l'ARTCI doivent �
 | ENF-08 | Temps de réponse de l'API (95e centile) | 800 ms au plus |
 | ENF-09 | Disponibilité mensuelle du service | 99 % |
 | ENF-10 | Langue | Français au MVP ; architecture prête pour d'autres langues |
-| ENF-11 | PWA parent responsive | Mobile first : interface conçue et testée d'abord pour les écrans de téléphone (360 dp), puis adaptée tablette et ordinateur |
+| ENF-11 | PWA parent responsive | Desktop first : interface conçue et testée d'abord pour les écrans d'ordinateur (1024 dp), puis adaptée tablette et téléphone (360 dp) |
 | ENF-12 | Installabilité de la PWA | Manifeste, HTTPS et mode hors ligne minimal (dernières données consultées) ; installation possible sur l'écran d'accueil du parent |
+| ENF-12b | API backend NestJS | Déjà conçue et implémentée (dépôt `tiloo-api`), à consommer par le portail parent, Flutter et Kotlin |
 | ENF-13 | Authentification obligatoire | Toute page parentale non authentifiée redirige vers la connexion ; session expirée après inactivité prolongée |
 
 Une panne du serveur ne doit jamais lever les restrictions ni bloquer les urgences.
@@ -698,7 +722,7 @@ Une panne du serveur ne doit jamais lever les restrictions ni bloquer les urgenc
 |---|---|
 | `tiloo-docs` | Cahier des charges, maquettes, décisions (ce document) |
 | `tiloo-api` | Backend NestJS, migrations PostgreSQL, OpenAPI |
-| `tiloo-parent-pwa` | PWA parent Nuxt 4 (mobile first) |
+| `tiloo-parent-pwa` | PWA parent Nuxt 4 (desktop first) |
 | `tiloo-android` | Application enfant Kotlin (launcher, blocage, synchronisation) |
 
 ### 12.4.2. Conventions de branches
@@ -817,7 +841,7 @@ L'équipe, le calendrier et le budget ne sont pas encore définis. Ils sont chif
 - MVP incluant la sélection éducative, le navigateur sécurisé et les demandes de l'enfant.
 - Produit gratuit, Android uniquement pour les appareils.
 - Authentification obligatoire du parent sur la PWA ; connexion via Google assurée par Firebase Authentication, uniquement pour ce fournisseur.
-- Version parent livrée sous forme de PWA responsive mobile first.
+- Version parent livrée sous forme de PWA responsive desktop first.
 
 ## 17.2. Propositions à confirmer
 
