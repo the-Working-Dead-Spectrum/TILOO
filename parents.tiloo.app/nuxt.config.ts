@@ -1,0 +1,115 @@
+// https://nuxt.com/docs/api/configuration/nuxt-config
+export default defineNuxtConfig({
+  compatibilityDate: '2025-07-15',
+  devtools: { enabled: true },
+  modules: [
+    '@nuxtjs/tailwindcss',
+    '@pinia/nuxt'
+  ],
+  css: [],
+  runtimeConfig: {
+    public: {
+      apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:3000',
+      apiVersion: 'v1'
+    }
+  },
+  head: {
+    link: [
+      { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
+      { rel: 'stylesheet', href: 'https://fonts.googleapis.com/icon?family=Material+Icons+Outlined' }
+    ]
+  },
+  tailwindcss: {
+    config: {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            aqua: {
+              sky: '#B8EEF5'
+            },
+            success: '#1E7D5B',
+            'on-success': '#FFFFFF',
+            warning: '#B35C00',
+            'on-warning': '#FFFFFF',
+            error: '#BA1A1A',
+            'on-error': '#FFFFFF',
+            primary: '#00515C',
+            'on-primary': '#FFFFFF',
+            'primary-container': '#0F6B78',
+            'on-primary-container': '#9EE9F8',
+            secondary: '#8C4E2E',
+            'on-secondary': '#FFFFFF',
+            'secondary-container': '#FFAE86',
+            'on-secondary-container': '#793F20',
+            tertiary: '#85291D',
+            'on-tertiary': '#FFFFFF',
+            'tertiary-container': '#A54032',
+            'on-tertiary-container': '#FFD2CB',
+            background: '#F7FAFA',
+            'on-background': '#181C1D',
+            surface: '#F7FAFA',
+            'surface-dim': '#D8DADB',
+            'surface-bright': '#F7FAFA',
+            'surface-container-lowest': '#FFFFFF',
+            'surface-container-low': '#F1F4F5',
+            'surface-container': '#ECEEEF',
+            'surface-container-high': '#E6E9E9',
+            'surface-container-highest': '#E0E3E4',
+            'on-surface': '#181C1D',
+            'surface-variant': '#DAE4E7',
+            'on-surface-variant': '#3F484A',
+            outline: '#6F797B',
+            'outline-variant': '#BEC8CB',
+            inverse: {
+              surface: '#2D3132',
+              'on-surface': '#EFF1F2',
+              primary: '#87D2E1'
+            }
+          },
+          borderRadius: {
+            sm: '8px',
+            DEFAULT: '16px',
+            md: '20px',
+            lg: '24px',
+            xl: '32px',
+            full: '9999px'
+          },
+          spacing: {
+            'gutter-xs': '4px',
+            'gutter-sm': '8px',
+            'gutter-md': '12px',
+            'gutter-lg': '16px',
+            'gutter-xl': '24px',
+            section: '32px',
+            'page-margin': '20px'
+          },
+          fontFamily: {
+            display: ['"Nunito"', 'sans-serif'],
+            headline: ['"Nunito"', 'sans-serif'],
+            title: ['"Nunito"', 'sans-serif'],
+            body: ['"Commissioner"', 'sans-serif'],
+            label: ['"Commissioner"', 'sans-serif'],
+            mono: ['"Source Code Pro"', 'monospace']
+          },
+          fontSize: {
+            'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '800' }],
+            'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '700' }],
+            'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+            'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+            'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+            'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+            'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+            'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+            'mono-md': ['16px', { lineHeight: '22px', letterSpacing: '0.5px', fontWeight: '600' }]
+          },
+          transitionDuration: {
+            'state-change': '120ms',
+            'surface-enter': '260ms',
+            'surface-exit': '160ms'
+          }
+        }
+      }
+    }
+  }
+})
