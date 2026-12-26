@@ -1,4 +1,4 @@
-import type { LoginDto, RegisterDto, AuthResponseDto, RefreshTokenDto, ErrorResponse } from '~/types/api';
+import type { SyncFirebaseInput, SyncFirebaseOutput, ErrorResponse } from '~/types/api';
 
 class ApiError extends Error {
   status: number;
@@ -22,6 +22,16 @@ function getApiConfig(): { base: string; version: string } {
   };
 }
 
+let idToken: string | null = null;
+
+export function setIdToken(token: string | null) {
+  idToken = token;
+}
+
+export function getIdToken(): string | null {
+  return idToken;
+}
+
 async function apiRequest<T>(
   path: string,
   options: RequestInit = {}
@@ -29,11 +39,18 @@ async function apiRequest<T>(
   const { base, version } = getApiConfig();
   const url = `${base}/api/${version}${path}`;
 
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(options.headers as Record<string, string> | undefined)
+  };
+
+  // Inject Firebase ID Token as Bearer for authenticated endpoints
+  if (idToken) {
+    headers['Authorization'] = `Bearer ${idToken}`;
+  }
+
   const response = await fetch(url, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers as Record<string, string> | undefined)
-    },
+    headers,
     ...options
   });
 
@@ -64,29 +81,16 @@ async function apiRequest<T>(
 }
 
 export const authApi = {
-  login: (dto: LoginDto) =>
-    apiRequest<AuthResponseDto>('/auth/login', {
+  // Synchroniser l'utilisateur Firebase avec TILOO (remplace login/register)
+  sync: (dto: SyncFirebaseInput) =>
+    apiRequest<SyncFirebaseOutput>('/auth/sync', {
       method: 'POST',
       body: JSON.stringify(dto)
     }),
 
-  register: (dto: RegisterDto) =>
-    apiRequest<AuthResponseDto>('/auth/register', {
-      method: 'POST',
-      body: JSON.stringify(dto)
-    }),
-
-  refresh: (dto: RefreshTokenDto) =>
-    apiRequest<AuthResponseDto>('/auth/refresh', {
-      method: 'POST',
-      body: JSON.stringify(dto)
-    }),
-
-  logout: (dto: RefreshTokenDto) =>
-    apiRequest<void>('/auth/logout', {
-      method: 'POST',
-      body: JSON.stringify(dto)
-    })
+  // Déconnexion (révoquer les sessions)
+  logout: () =>
+    apiRequest<void>('/auth/logout', { method: 'POST' }),
 };
 
 export { ApiError };

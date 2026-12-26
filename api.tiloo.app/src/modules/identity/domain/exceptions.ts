@@ -1,13 +1,13 @@
 import { Rfc9457Exception } from '../../../shared/presentation/exceptions/rfc9457.exception.js';
 
-export class GuardianNotFoundException extends Rfc9457Exception {
+export class UserNotFoundException extends Rfc9457Exception {
   constructor() {
     super({
-      type: 'https://api.tiloo.app/errors/guardian-not-found',
-      title: 'Guardian not found',
+      type: 'https://api.tiloo.app/errors/user-not-found',
+      title: 'User not found',
       status: 404,
-      detail: 'No guardian found with the specified credentials.',
-      code: 'GUARDIAN_NOT_FOUND',
+      detail: 'Aucun utilisateur trouvé avec les identifiants spécifiés.',
+      code: 'USER_NOT_FOUND',
     });
   }
 }
@@ -18,20 +18,20 @@ export class InvalidCredentialsException extends Rfc9457Exception {
       type: 'https://api.tiloo.app/errors/invalid-credentials',
       title: 'Invalid credentials',
       status: 401,
-      detail: 'Email or password is incorrect.',
+      detail: 'Identifiants invalides.',
       code: 'INVALID_CREDENTIALS',
     });
   }
 }
 
-export class GuardianAlreadyExistsException extends Rfc9457Exception {
+export class UserAlreadyExistsException extends Rfc9457Exception {
   constructor(email: string) {
     super({
-      type: 'https://api.tiloo.app/errors/guardian-already-exists',
-      title: 'Guardian already exists',
+      type: 'https://api.tiloo.app/errors/user-already-exists',
+      title: 'User already exists',
       status: 409,
-      detail: `A guardian with email ${email} already exists.`,
-      code: 'GUARDIAN_ALREADY_EXISTS',
+      detail: `Un utilisateur avec l'adresse e-mail ${email} existe déjà.`,
+      code: 'USER_ALREADY_EXISTS',
     });
   }
 }
@@ -42,7 +42,7 @@ export class AccountLockedException extends Rfc9457Exception {
       type: 'https://api.tiloo.app/errors/account-locked',
       title: 'Account locked',
       status: 403,
-      detail: 'Too many failed login attempts. Please try again later.',
+      detail: 'Trop de tentatives de connexion. Veuillez réessayer plus tard.',
       code: 'ACCOUNT_LOCKED',
     });
   }
@@ -54,8 +54,20 @@ export class InactiveAccountException extends Rfc9457Exception {
       type: 'https://api.tiloo.app/errors/inactive-account',
       title: 'Inactive account',
       status: 403,
-      detail: 'This account has been deactivated.',
+      detail: 'Ce compte a été désactivé.',
       code: 'INACTIVE_ACCOUNT',
+    });
+  }
+}
+
+export class EmailNotVerifiedException extends Rfc9457Exception {
+  constructor() {
+    super({
+      type: 'https://api.tiloo.app/errors/email-not-verified',
+      title: 'Email not verified',
+      status: 403,
+      detail: 'L\'adresse e-mail doit être vérifiée avant d\'accéder au compte.',
+      code: 'EMAIL_NOT_VERIFIED',
     });
   }
 }

@@ -195,6 +195,8 @@ import { ref, computed } from 'vue';
 
 const authStore = useAuthStore();
 
+definePageMeta({ layout: false });
+
 const registerForm = ref({
   email: '',
   password: '',

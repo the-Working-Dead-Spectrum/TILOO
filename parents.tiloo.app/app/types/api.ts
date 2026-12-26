@@ -14,6 +14,23 @@ export interface AuthResponseDto {
   guardian: GuardianDto;
 }
 
+export interface SyncFirebaseInput {
+  firebaseUid: string;
+  email: string;
+  emailVerified?: boolean;
+}
+
+export interface SyncFirebaseOutput {
+  user: {
+    id: string;
+    email: string;
+    firebaseUid: string;
+    status: string;
+    mfaEnabled: boolean;
+  };
+  isNewUser: boolean;
+}
+
 export interface RegisterDto {
   email: string;
   password: string;

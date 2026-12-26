@@ -9,11 +9,11 @@ import {
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { PolicyService } from '../application/policy.service.js';
 import { PolicyDto, UpdatePolicyDto } from './dtos/policy.dto.js';
-import { JwtAuthGuard } from '../../../shared/infrastructure/auth/guards/jwt-auth.guard.js';
+import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
 
 @ApiTags('policies')
 @Controller('api/v1/children/:childId/policy')
-@UseGuards(JwtAuthGuard)
+@UseGuards(FirebaseAuthGuard)
 @ApiBearerAuth()
 export class PoliciesController {
   constructor(private readonly policyService: PolicyService) {}

@@ -11,12 +11,12 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagg
 import { AuditService } from '../application/audit.service.js';
 import { AuditEntryDto, AuditFilterDto, CreateAuditEntryDto } from './dtos/audit.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
-import { JwtAuthGuard } from '../../../shared/infrastructure/auth/guards/jwt-auth.guard.js';
+import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
 import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
 
 @ApiTags('audit')
 @Controller('api/v1/audit')
-@UseGuards(JwtAuthGuard)
+@UseGuards(FirebaseAuthGuard)
 @ApiBearerAuth()
 export class AuditController {
   constructor(private readonly auditService: AuditService) {}

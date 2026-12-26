@@ -1,178 +1,193 @@
 import { Injectable, Inject } from '@nestjs/common';
 import type {
-  GuardianRepository,
+  UserRepository,
+  User,
+} from '../domain/interfaces.js';
+import type {
+  AuthProviderRepository,
+  AuthProvider,
+} from '../domain/interfaces.js';
+import type {
   SessionRepository,
-  PasswordHashService,
-  TokenService,
+  Session,
+  CreateSessionInput,
+} from '../domain/interfaces.js';
+import type {
+  DevicePushTokenRepository,
 } from '../domain/interfaces.js';
 import {
-  InvalidCredentialsException,
-  GuardianAlreadyExistsException,
+  UserNotFoundException,
   InactiveAccountException,
 } from '../domain/exceptions.js';
 
-export interface RegisterInput {
+export interface SyncFirebaseInput {
+  firebaseUid: string;
   email: string;
-  password: string;
+  emailVerified?: boolean;
 }
 
-export interface LoginInput {
-  email: string;
-  password: string;
+export interface SyncFirebaseOutput {
+  user: User;
+  isNewUser: boolean;
 }
 
-export interface AuthResponse {
-  accessToken: string;
-  refreshToken: string;
-  guardian: GuardianDto;
+export interface LinkProviderInput {
+  userId: string;
+  provider: 'password' | 'google.com';
+  providerUid: string;
+  email?: string;
 }
 
-export interface GuardianDto {
-  id: string;
-  email: string;
-  role: string;
-  isActive: boolean;
+export interface UnlinkProviderInput {
+  userId: string;
+  provider: 'password' | 'google.com';
+}
+
+export interface RegisterPushTokenInput {
+  userId: string;
+  fcmToken: string;
+  platform: 'android' | 'ios' | 'web';
+  deviceId?: string;
 }
 
 @Injectable()
 export class AuthService {
   constructor(
-    @Inject('GuardianRepository')
-    private readonly guardianRepository: GuardianRepository,
-    @Inject('SessionRepository')
-    private readonly sessionRepository: SessionRepository,
-    @Inject('PasswordHashService')
-    private readonly passwordHashService: PasswordHashService,
-    @Inject('TokenService')
-    private readonly tokenService: TokenService,
+    @Inject('UserRepository') private readonly userRepository: UserRepository,
+    @Inject('AuthProviderRepository') private readonly authProviderRepository: AuthProviderRepository,
+    @Inject('SessionRepository') private readonly sessionRepository: SessionRepository,
+    @Inject('DevicePushTokenRepository') private readonly pushTokenRepository: DevicePushTokenRepository,
   ) {}
 
-  async register(input: RegisterInput): Promise<AuthResponse> {
-    const existing = await this.guardianRepository.findByEmail(input.email);
-    if (existing) {
-      throw new GuardianAlreadyExistsException(input.email);
+  async syncFirebase(input: SyncFirebaseInput): Promise<SyncFirebaseOutput> {
+    let user = await this.userRepository.findByFirebaseUid(input.firebaseUid);
+
+    if (user) {
+      if (user.status === 'deleted') {
+        throw new UserNotFoundException();
+      }
+      if (user.status === 'suspended') {
+        throw new InactiveAccountException();
+      }
+
+      // Mettre à jour l'email si changé
+      if (user.email !== input.email) {
+        user = await this.userRepository.update({
+          where: { id: user.id },
+          data: { email: input.email },
+        });
+      }
+
+      return { user, isNewUser: false };
     }
 
-    const passwordHash = await this.passwordHashService.hash(input.password);
-    // Family creation handled separately; guardian created with a default family
-    const guardian = await this.guardianRepository.create({
-      email: input.email,
-      passwordHash,
-      familyId: '', // Will be set by family module
-    });
+    // Vérifier si l'email existe déjà avec un autre firebase_uid
+    const existingByEmail = await this.userRepository.findByEmail(input.email);
+    if (existingByEmail) {
+      // Lier le nouveau firebase_uid au compte existant (cas de liaison de fournisseur)
+      user = existingByEmail;
+    } else {
+      user = await this.userRepository.create({
+        firebaseUid: input.firebaseUid,
+        email: input.email,
+        emailVerified: input.emailVerified ?? false,
+      });
+    }
 
-    const accessToken = await this.tokenService.generateAccessToken({
-      sub: guardian.id,
-      email: guardian.email,
-      role: guardian.role,
-    });
-    const refreshToken = await this.tokenService.generateRefreshToken({
-      sub: guardian.id,
-      email: guardian.email,
-      role: guardian.role,
-    });
-
-    await this.sessionRepository.create({
-      guardianId: guardian.id,
-      refreshToken,
-      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-    });
-
-    return {
-      accessToken,
-      refreshToken,
-      guardian: {
-        id: guardian.id,
-        email: guardian.email,
-        role: guardian.role,
-        isActive: guardian.isActive,
-      },
-    };
+    return { user, isNewUser: !existingByEmail };
   }
 
-  async login(input: LoginInput): Promise<AuthResponse> {
-    const guardian = await this.guardianRepository.findByEmail(input.email);
-    if (!guardian) {
-      throw new InvalidCredentialsException();
+  async getUser(userId: string): Promise<User> {
+    const user = await this.userRepository.findById(userId);
+    if (!user) {
+      throw new UserNotFoundException();
     }
-
-    if (!guardian.isActive) {
+    if (user.status === 'deleted') {
+      throw new UserNotFoundException();
+    }
+    if (user.status === 'suspended') {
       throw new InactiveAccountException();
     }
-
-    const isValid = await this.passwordHashService.verify(input.password, guardian.passwordHash);
-    if (!isValid) {
-      await this.guardianRepository.incrementFailedAttempts(guardian.id);
-      throw new InvalidCredentialsException();
-    }
-
-    await this.guardianRepository.resetFailedAttempts(guardian.id);
-    await this.guardianRepository.update({ where: { id: guardian.id }, data: { lastLoginAt: new Date() } });
-
-    const accessToken = await this.tokenService.generateAccessToken({
-      sub: guardian.id,
-      email: guardian.email,
-      role: guardian.role,
-    });
-    const refreshToken = await this.tokenService.generateRefreshToken({
-      sub: guardian.id,
-      email: guardian.email,
-      role: guardian.role,
-    });
-
-    await this.sessionRepository.revokeAllForGuardian(guardian.id);
-    await this.sessionRepository.create({
-      guardianId: guardian.id,
-      refreshToken,
-      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-    });
-
-    return {
-      accessToken,
-      refreshToken,
-      guardian: {
-        id: guardian.id,
-        email: guardian.email,
-        role: guardian.role,
-        isActive: guardian.isActive,
-      },
-    };
+    return user;
   }
 
-  async refresh(refreshToken: string): Promise<{ accessToken: string; refreshToken: string }> {
-    const session = await this.sessionRepository.findByRefreshToken(refreshToken);
-    if (!session || session.revokedAt) {
-      throw new InvalidCredentialsException();
-    }
-
-    const guardian = await this.guardianRepository.findById(session.guardianId);
-    if (!guardian || !guardian.isActive) {
-      throw new InvalidCredentialsException();
-    }
-
-    await this.sessionRepository.revoke(refreshToken);
-
-    const accessToken = await this.tokenService.generateAccessToken({
-      sub: guardian.id,
-      email: guardian.email,
-      role: guardian.role,
-    });
-    const newRefreshToken = await this.tokenService.generateRefreshToken({
-      sub: guardian.id,
-      email: guardian.email,
-      role: guardian.role,
-    });
-
-    await this.sessionRepository.create({
-      guardianId: guardian.id,
-      refreshToken: newRefreshToken,
-      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-    });
-
-    return { accessToken, refreshToken: newRefreshToken };
+  async getUserProviders(userId: string): Promise<AuthProvider[]> {
+    return this.authProviderRepository.findByUserId(userId);
   }
 
-  async logout(refreshToken: string): Promise<void> {
-    await this.sessionRepository.revoke(refreshToken);
+  async linkProvider(input: LinkProviderInput): Promise<AuthProvider> {
+    const user = await this.userRepository.findById(input.userId);
+    if (!user) {
+      throw new UserNotFoundException();
+    }
+
+    // Vérifier que ce provider_uid n'est pas déjà lié à un autre utilisateur
+    const existing = await this.authProviderRepository.findByProviderAndUid(
+      input.provider,
+      input.providerUid,
+    );
+    if (existing && existing.userId !== input.userId) {
+      throw new Error('Ce fournisseur est déjà associé à un autre compte.');
+    }
+
+    return this.authProviderRepository.create({
+      userId: input.userId,
+      provider: input.provider,
+      providerUid: input.providerUid,
+      email: input.email,
+    });
+  }
+
+  async unlinkProvider(input: UnlinkProviderInput): Promise<void> {
+    const user = await this.userRepository.findById(input.userId);
+    if (!user) {
+      throw new UserNotFoundException();
+    }
+
+    // Empêcher la suppression du dernier fournisseur sans parcours de remplacement
+    const providers = await this.authProviderRepository.findByUserId(input.userId);
+    if (providers.length <= 1) {
+      throw new Error('Impossible de supprimer le seul fournisseur d\'authentification. Ajoutez-en un nouveau d\'abord.');
+    }
+
+    await this.authProviderRepository.remove(input.userId, input.provider);
+  }
+
+  async createSession(input: CreateSessionInput): Promise<Session> {
+    return this.sessionRepository.create(input);
+  }
+
+  async revokeSession(sessionId: string): Promise<void> {
+    await this.sessionRepository.revoke(sessionId);
+  }
+
+  async revokeAllSessions(userId: string): Promise<void> {
+    await this.sessionRepository.revokeAllForUser(userId);
+  }
+
+  async registerPushToken(input: RegisterPushTokenInput): Promise<void> {
+    const existing = await this.pushTokenRepository.findByFcmToken(input.fcmToken);
+    if (existing) {
+      // Mettre à jour le token existant
+      await this.pushTokenRepository.update(existing.id, {
+        userId: input.userId,
+        deviceId: input.deviceId,
+        status: 'active',
+      });
+    } else {
+      await this.pushTokenRepository.create({
+        userId: input.userId,
+        fcmToken: input.fcmToken,
+        platform: input.platform,
+        deviceId: input.deviceId,
+      });
+    }
+  }
+
+  async revokePushToken(fcmToken: string): Promise<void> {
+    const existing = await this.pushTokenRepository.findByFcmToken(fcmToken);
+    if (existing) {
+      await this.pushTokenRepository.revoke(existing.id);
+    }
   }
 }

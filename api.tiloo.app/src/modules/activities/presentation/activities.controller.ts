@@ -10,11 +10,11 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagg
 import { ActivitiesService } from '../application/activities.service.js';
 import { ActivityDto, CreateActivityDto } from './dtos/activities.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
-import { JwtAuthGuard } from '../../../shared/infrastructure/auth/guards/jwt-auth.guard.js';
+import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
 
 @ApiTags('activities')
 @Controller('api/v1/activities')
-@UseGuards(JwtAuthGuard)
+@UseGuards(FirebaseAuthGuard)
 @ApiBearerAuth()
 export class ActivitiesController {
   constructor(private readonly activitiesService: ActivitiesService) {}

@@ -1,0 +1,108 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# Prisma / Database
+.prisma/
+schema.prisma
+
+# Dependencies
+node_modules/
+pnpm-lock.yaml
+yarn.lock
+package-lock.json
+
+# Production dependencies
+dist/
+build/
+
+# Environment variables
+.env
+!.env.example
+*.local.env
+
+# Firebase
+.firebase/*
+
+# Swagger / OpenAPI
+.DS_Store
+docs/
+
+# Nuxt / Vite / Frontend
+.nuxt/
+output/
+.vuepress/
+
+# IDE / Editor settings
+.vscode/
+.idea/
+*.tsvc
+*.tmlanguage
+
+# Windows specific
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Logs
+logs/
+*.log
+
+# Runtime temp files
+/tmp/
+/.cache/
+
+# Files that should not be tracked
+# Clés secrètes et configurations sensibles
+.env*
+*.env*
+
+# Fichiers de compilation / build (déjà dans dist/)
+*.bundle.js
+*.map
+
+# Uploads / Media (si applicable)
+uploads/
+media/
+
+# Temporaire
+.temp/
+
+# Marketing / Guidelines (ne pas versionner)
+*.md
+
+# Guidelines and specs
+admin_guideline.md
+admin_specifity.md
+api_guideline.md
+apps_guideline.md
+db_guideline.md
+parent_guideline.md
+screens/
+*.pdf
+
+# Database SQL files
+*.sql
+
+# Build info
+*.tsbuildinfo
+
+# Package lock
+package-lock.json
+p-lock.yaml
+
+# Vitest / Test e2e
+vitest.config.e2e.ts
+test-connection.mjs
+
+# Specific to api.tiloo.app
+api.tiloo.app/database/
+api.tiloo.app/.output/
+
+# Specific to dashboard.tiloo.app
+dashboard.tiloo.app/.output/
+dashboard.tiloo.app/.nuxt/
+
+# Specific to parents.tiloo.app
+parents.tiloo.app/.output/
+parents.tiloo.app/.nuxt/
+
+# End of .gitignore

@@ -10,12 +10,12 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagg
 import { FamilyService } from '../application/family.service.js';
 import { FamilyDto, UpdateFamilyDto } from './dtos/family.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
-import { JwtAuthGuard } from '../../../shared/infrastructure/auth/guards/jwt-auth.guard.js';
+import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
 import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
 
 @ApiTags('families')
 @Controller('api/v1/family')
-@UseGuards(JwtAuthGuard)
+@UseGuards(FirebaseAuthGuard)
 @ApiBearerAuth()
 export class FamilyController {
   constructor(private readonly familyService: FamilyService) {}

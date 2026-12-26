@@ -1,0 +1,56 @@
+<script setup lang="ts">
+const props = defineProps<{
+  content: any;
+}>();
+
+const emit = defineEmits(['publish', 'withdraw']);
+
+const statusColor = computed(() => {
+  switch (props.content.status) {
+    case 'publie': return 'success';
+    case 'brouillon': return 'warning';
+    case 'relecture': return 'warning';
+    case 'retire': return 'error';
+    default: return 'outline-variant';
+  }
+});
+</script>
+
+<template>
+  <article class="rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-md shadow-sm">
+    <div class="flex items-center justify-between mb-gutter-sm">
+      <div>
+        <p class="font-label text-label-sm text-on-surface">{{ content.title }}</p>
+        <p class="font-body text-body-xs text-on-surface-variant">{{ content.category }} · {{ content.ageBand }}</p>
+      </div>
+      <span
+        :class="{
+          'bg-success text-on-success': statusColor === 'success',
+          'bg-warning text-on-warning': statusColor === 'warning',
+          'bg-error text-on-error': statusColor === 'error',
+          'bg-outline-variant text-on-surface-variant': statusColor === 'outline-variant'
+        }"
+        class="px-gutter-xs py-gutter-xs rounded-full text-xs font-label"
+      >
+        {{ content.status }}
+      </span>
+    </div>
+
+    <div class="flex items-center justify-between mt-gutter-md">
+      <button
+        v-if="content.status !== 'publie'"
+        @click="$emit('publish', props.content.id)"
+        class="px-gutter-md py-gutter-sm rounded-lg border border-success text-success font-label text-label-sm hover:bg-success-container transition-colors"
+      >
+        Publier
+      </button>
+      <button
+        v-else
+        @click="$emit('withdraw', props.content.id)"
+        class="px-gutter-md py-gutter-sm rounded-lg border border-error text-error font-label text-label-sm hover:bg-error-container transition-colors"
+      >
+        Retirer
+      </button>
+    </div>
+  </article>
+</template>

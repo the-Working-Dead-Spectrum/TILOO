@@ -18,12 +18,12 @@ import {
   CreateCommandAckDto,
 } from './dtos/commands.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
-import { JwtAuthGuard } from '../../../shared/infrastructure/auth/guards/jwt-auth.guard.js';
+import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
 import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
 
 @ApiTags('commands')
 @Controller('api/v1/commands')
-@UseGuards(JwtAuthGuard)
+@UseGuards(FirebaseAuthGuard)
 @ApiBearerAuth()
 export class CommandsController {
   constructor(private readonly commandsService: CommandsService) {}

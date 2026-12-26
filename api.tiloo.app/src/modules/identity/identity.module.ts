@@ -1,50 +1,49 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
-import { PassportModule } from '@nestjs/passport';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule } from '@nestjs/config';
 import { AuthController } from './presentation/auth.controller.js';
 import { AuthService } from './application/auth.service.js';
-import { PrismaGuardianRepository } from './infrastructure/prisma-guardian.repository.js';
+import { PrismaUserRepository } from './infrastructure/prisma-user.repository.js';
+import { PrismaAuthProviderRepository } from './infrastructure/prisma-auth-provider.repository.js';
 import { PrismaSessionRepository } from './infrastructure/prisma-session.repository.js';
-import { Argon2PasswordHashService } from './infrastructure/argon2-password-hash.service.js';
-import { JwtTokenService } from './infrastructure/jwt-token.service.js';
-import { JwtAccessStrategy } from '../../shared/infrastructure/auth/strategies/jwt-access.strategy.js';
-import { JwtRefreshStrategy } from '../../shared/infrastructure/auth/strategies/jwt-refresh.strategy.js';
+import { PrismaDevicePushTokenRepository } from './infrastructure/prisma-device-push-token.repository.js';
+import { PrismaAdminRoleRepository } from './infrastructure/prisma-admin-role.repository.js';
+import { PrismaPermissionRepository } from './infrastructure/prisma-permission.repository.js';
+import { PrismaAdminRolePermissionRepository } from './infrastructure/prisma-admin-role-permission.repository.js';
+import { PrismaUserAdminRoleRepository } from './infrastructure/prisma-user-admin-role.repository.js';
+import { FirebaseAdminModule } from './infrastructure/firebase-admin.module.js';
+import { FirebaseAuthGuard } from './infrastructure/firebase-auth.guard.js';
 import { Rfc9457ExceptionFilter } from '../../shared/presentation/exceptions/rfc9457.exception.filter.js';
 import { ValidationPipe } from '../../shared/presentation/pipes/validation.pipe.js';
 import { PrismaService } from '../../shared/infrastructure/database/prisma.service.js';
 
 @Module({
-  imports: [
-    PassportModule.register({ defaultStrategy: 'jwt-access' }),
-    JwtModule.registerAsync({
-      imports: [ConfigModule],
-      useFactory: async (configService: ConfigService) => {
-        const secret = configService.get<string>('app.jwt.secret');
-        const accessTtl = configService.get<string>('app.jwt.accessTokenTtl');
-        return {
-          secret,
-          signOptions: {
-            expiresIn: accessTtl as unknown as number,
-          },
-        };
-      },
-      inject: [ConfigService],
-    }),
-  ],
+  imports: [ConfigModule, FirebaseAdminModule],
   controllers: [AuthController],
   providers: [
     PrismaService,
     AuthService,
-    { provide: 'GuardianRepository', useClass: PrismaGuardianRepository },
+    { provide: 'UserRepository', useClass: PrismaUserRepository },
+    { provide: 'AuthProviderRepository', useClass: PrismaAuthProviderRepository },
     { provide: 'SessionRepository', useClass: PrismaSessionRepository },
-    { provide: 'PasswordHashService', useClass: Argon2PasswordHashService },
-    { provide: 'TokenService', useClass: JwtTokenService },
-    JwtAccessStrategy,
-    JwtRefreshStrategy,
+    { provide: 'DevicePushTokenRepository', useClass: PrismaDevicePushTokenRepository },
+    { provide: 'AdminRoleRepository', useClass: PrismaAdminRoleRepository },
+    { provide: 'PermissionRepository', useClass: PrismaPermissionRepository },
+    { provide: 'AdminRolePermissionRepository', useClass: PrismaAdminRolePermissionRepository },
+    { provide: 'UserAdminRoleRepository', useClass: PrismaUserAdminRoleRepository },
+    FirebaseAuthGuard,
     Rfc9457ExceptionFilter,
     ValidationPipe,
   ],
-  exports: [AuthService],
+  exports: [
+    AuthService,
+    'UserRepository',
+    'AuthProviderRepository',
+    'SessionRepository',
+    'DevicePushTokenRepository',
+    'AdminRoleRepository',
+    'PermissionRepository',
+    'AdminRolePermissionRepository',
+    'UserAdminRoleRepository',
+  ],
 })
 export class IdentityModule {}

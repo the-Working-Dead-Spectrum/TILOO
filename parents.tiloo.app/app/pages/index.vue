@@ -180,6 +180,8 @@
 import { useAuthStore } from '~/stores/auth';
 import { ref, computed } from 'vue';
 
+definePageMeta({ layout: false });
+
 const authStore = useAuthStore();
 
 const loginForm = ref({
@@ -248,9 +250,14 @@ async function handleLogin() {
 async function loginWithGoogle() {
   authError.value = null;
   try {
-    window.location.href = `${useRuntimeConfig().public.apiBase}/api/${useRuntimeConfig().public.apiVersion}/auth/google`;
+    await authStore.loginWithGoogle();
+    await navigateTo('/tableau-de-bord');
   } catch (err: any) {
-    authError.value = 'Une erreur est survenue lors de la connexion avec Google.';
+    if (err instanceof Error) {
+      authError.value = err.message || 'Une erreur est survenue lors de la connexion avec Google.';
+    } else {
+      authError.value = 'Une erreur est survenue lors de la connexion avec Google.';
+    }
   }
 }
 </script>

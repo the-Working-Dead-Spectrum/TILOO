@@ -16,11 +16,11 @@ import {
   CreateOutboxDto,
 } from './dtos/synchronization.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
-import { JwtAuthGuard } from '../../../shared/infrastructure/auth/guards/jwt-auth.guard.js';
+import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
 
 @ApiTags('synchronization')
 @Controller('api/v1/sync')
-@UseGuards(JwtAuthGuard)
+@UseGuards(FirebaseAuthGuard)
 @ApiBearerAuth()
 export class SynchronizationController {
   constructor(private readonly synchronizationService: SynchronizationService) {}

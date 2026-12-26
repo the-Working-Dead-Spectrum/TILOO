@@ -18,11 +18,11 @@ import {
   CreateUsageSessionDto,
 } from './dtos/screen-time.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
-import { JwtAuthGuard } from '../../../shared/infrastructure/auth/guards/jwt-auth.guard.js';
+import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
 
 @ApiTags('screen-time')
 @Controller('api/v1/children/:childId/screen-time')
-@UseGuards(JwtAuthGuard)
+@UseGuards(FirebaseAuthGuard)
 @ApiBearerAuth()
 export class ScreenTimeController {
   constructor(private readonly screenTimeService: ScreenTimeService) {}

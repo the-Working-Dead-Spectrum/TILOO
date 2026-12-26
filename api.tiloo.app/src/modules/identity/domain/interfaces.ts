@@ -1,68 +1,186 @@
-export interface GuardianRepository {
-  findByEmail(email: string): Promise<Guardian | null>;
-  findById(id: string): Promise<Guardian | null>;
-  create(data: CreateGuardianInput): Promise<Guardian>;
-  update(args: { where: { id: string }; data: UpdateGuardianInput }): Promise<Guardian>;
+export interface UserRepository {
+  findByFirebaseUid(firebaseUid: string): Promise<User | null>;
+  findByEmail(email: string): Promise<User | null>;
+  findById(id: string): Promise<User | null>;
+  create(data: CreateUserInput): Promise<User>;
+  update(args: { where: { id: string }; data: UpdateUserInput }): Promise<User>;
   incrementFailedAttempts(id: string): Promise<void>;
   resetFailedAttempts(id: string): Promise<void>;
 }
 
-export interface Guardian {
+export interface User {
   id: string;
+  firebaseUid: string;
   email: string;
-  passwordHash: string;
-  familyId: string;
-  role: string;
-  isActive: boolean;
+  emailVerified: boolean;
+  phoneNumber?: string;
+  displayName?: string;
+  photoUrl?: string;
+  status: 'active' | 'suspended' | 'deleted';
   mfaEnabled: boolean;
+  mfaSecret?: string;
+  mfaType?: string;
   createdAt: Date;
   updatedAt: Date;
-  lastLoginAt?: Date;
+  deletedAt?: Date;
 }
 
-export interface CreateGuardianInput {
+export interface CreateUserInput {
+  firebaseUid: string;
   email: string;
-  passwordHash: string;
-  familyId: string;
+  emailVerified?: boolean;
+  familyId?: string;
 }
 
-export interface UpdateGuardianInput {
-  passwordHash?: string;
-  isActive?: boolean;
+export interface UpdateUserInput {
+  email?: string;
+  emailVerified?: boolean;
+  phoneNumber?: string;
+  displayName?: string;
+  photoUrl?: string;
+  status?: 'active' | 'suspended' | 'deleted';
   mfaEnabled?: boolean;
   mfaSecret?: string;
-  lastLoginAt?: Date;
+  mfaType?: string;
+}
+
+export interface AuthProviderRepository {
+  findByUserId(userId: string): Promise<AuthProvider[]>;
+  findByProviderAndUid(provider: string, providerUid: string): Promise<AuthProvider | null>;
+  create(data: CreateAuthProviderInput): Promise<AuthProvider>;
+  remove(userId: string, provider: string): Promise<void>;
+}
+
+export interface AuthProvider {
+  id: string;
+  userId: string;
+  provider: 'password' | 'google.com';
+  providerUid: string;
+  email?: string;
+  linkedAt: Date;
+  createdAt: Date;
+}
+
+export interface CreateAuthProviderInput {
+  userId: string;
+  provider: 'password' | 'google.com';
+  providerUid: string;
+  email?: string;
 }
 
 export interface SessionRepository {
   create(data: CreateSessionInput): Promise<Session>;
-  findByRefreshToken(token: string): Promise<Session | null>;
-  revoke(token: string): Promise<void>;
-  revokeAllForGuardian(guardianId: string): Promise<void>;
+  findById(id: string): Promise<Session | null>;
+  revoke(id: string): Promise<void>;
+  revokeAllForUser(userId: string): Promise<void>;
+  findActiveByUser(userId: string): Promise<Session[]>;
 }
 
 export interface Session {
   id: string;
-  guardianId: string;
-  refreshToken: string;
-  expiresAt: Date;
-  createdAt: Date;
+  userId: string;
+  deviceId?: string;
+  lastActivityAt: Date;
   revokedAt?: Date;
+  createdAt: Date;
+  expiresAt?: Date;
 }
 
 export interface CreateSessionInput {
-  guardianId: string;
-  refreshToken: string;
-  expiresAt: Date;
+  userId: string;
+  deviceId?: string;
+  expiresAt?: Date;
 }
 
-export interface PasswordHashService {
-  hash(password: string): Promise<string>;
-  verify(password: string, hash: string): Promise<boolean>;
+export interface DevicePushTokenRepository {
+  findByUserId(userId: string): Promise<DevicePushToken[]>;
+  findByFcmToken(fcmToken: string): Promise<DevicePushToken | null>;
+  create(data: CreateDevicePushTokenInput): Promise<DevicePushToken>;
+  update(id: string, data: UpdateDevicePushTokenInput): Promise<DevicePushToken>;
+  revoke(id: string): Promise<void>;
 }
 
-export interface TokenService {
-  generateAccessToken(payload: { sub: string; email: string; role: string }): Promise<string>;
-  generateRefreshToken(payload: { sub: string; email: string; role: string }): Promise<string>;
-  verifyToken(token: string): Promise<{ sub: string; email: string; role: string; type: string } | null>;
+export interface DevicePushToken {
+  id: string;
+  userId: string;
+  deviceId?: string;
+  fcmToken: string;
+  platform: 'android' | 'ios' | 'web';
+  status: 'active' | 'invalid' | 'revoked';
+  lastSeenAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface CreateDevicePushTokenInput {
+  userId: string;
+  deviceId?: string;
+  fcmToken: string;
+  platform: 'android' | 'ios' | 'web';
+}
+
+export interface UpdateDevicePushTokenInput {
+  userId?: string;
+  deviceId?: string;
+  fcmToken?: string;
+  platform?: 'android' | 'ios' | 'web';
+  status?: 'active' | 'invalid' | 'revoked';
+  lastSeenAt?: Date;
+}
+
+// ============================================================================
+// Admin roles and permissions (externalized in DB per db_guideline §9)
+// ============================================================================
+
+export interface AdminRoleRepository {
+  findAll(): Promise<AdminRole[]>;
+  findById(id: string): Promise<AdminRole | null>;
+  findByName(name: string): Promise<AdminRole | null>;
+  findByUserId(userId: string): Promise<AdminRole[]>;
+  create(data: CreateAdminRoleInput): Promise<AdminRole>;
+  assignToUser(userId: string, roleId: string): Promise<void>;
+  removeFromUser(userId: string, roleId: string): Promise<void>;
+}
+
+export interface AdminRole {
+  id: string;
+  name: string;
+  description?: string;
+  createdAt: Date;
+}
+
+export interface CreateAdminRoleInput {
+  name: string;
+  description?: string;
+}
+
+export interface PermissionRepository {
+  findAll(): Promise<Permission[]>;
+  findByCode(code: string): Promise<Permission | null>;
+  findByRoleId(roleId: string): Promise<Permission[]>;
+  create(data: CreatePermissionInput): Promise<Permission>;
+}
+
+export interface Permission {
+  id: string;
+  code: string;
+  description?: string;
+  createdAt: Date;
+}
+
+export interface CreatePermissionInput {
+  code: string;
+  description?: string;
+}
+
+export interface AdminRolePermissionRepository {
+  assign(roleId: string, permissionId: string): Promise<void>;
+  remove(roleId: string, permissionId: string): Promise<void>;
+  findPermissionsByRoleId(roleId: string): Promise<string[]>;
+}
+
+export interface UserAdminRoleRepository {
+  findRolesByUserId(userId: string): Promise<string[]>;
+  assign(userId: string, roleId: string): Promise<void>;
+  remove(userId: string, roleId: string): Promise<void>;
 }

@@ -21,11 +21,11 @@ import {
   UpdateContentProgressDto,
 } from './dtos/education.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
-import { JwtAuthGuard } from '../../../shared/infrastructure/auth/guards/jwt-auth.guard.js';
+import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
 
 @ApiTags('education')
 @Controller('api/v1/education')
-@UseGuards(JwtAuthGuard)
+@UseGuards(FirebaseAuthGuard)
 @ApiBearerAuth()
 export class EducationController {
   constructor(private readonly educationService: EducationService) {}

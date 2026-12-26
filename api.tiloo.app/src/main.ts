@@ -7,6 +7,17 @@ import { Rfc9457ExceptionFilter } from './shared/presentation/exceptions/rfc9457
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+  app.enableCors({
+    origin: [
+      'http://localhost:3001', // dashboard
+      'http://localhost:3002', // parents
+      'http://localhost:3000', // landing / même origine API
+    ],
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
+    allowedHeaders: 'Content-Type, Authorization, Accept',
+    credentials: true,
+  });
+
   app.useGlobalFilters(new Rfc9457ExceptionFilter());
   app.useGlobalPipes(
     new ValidationPipe({
@@ -15,8 +26,6 @@ async function bootstrap() {
       transform: true,
     }),
   );
-
-  app.setGlobalPrefix('api');
 
   const config = new DocumentBuilder()
     .setTitle('TILOO API')

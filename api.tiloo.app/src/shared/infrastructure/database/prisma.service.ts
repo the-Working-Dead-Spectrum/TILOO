@@ -15,7 +15,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   async onModuleInit() {
     try {
       await this.pool.connect();
-      this.logger.log('Database connected');
+      this.logger.log('Supabase/PostgreSQL connected');
     } catch (err) {
       this.logger.warn('Database not available - running in mock mode');
     }

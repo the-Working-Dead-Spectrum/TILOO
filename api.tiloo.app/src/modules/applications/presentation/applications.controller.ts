@@ -18,11 +18,11 @@ import {
   UpsertInstalledAppDto,
 } from './dtos/application.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
-import { JwtAuthGuard } from '../../../shared/infrastructure/auth/guards/jwt-auth.guard.js';
+import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
 
 @ApiTags('applications')
 @Controller('api/v1/children/:childId/apps')
-@UseGuards(JwtAuthGuard)
+@UseGuards(FirebaseAuthGuard)
 @ApiBearerAuth()
 export class ApplicationsController {
   constructor(private readonly applicationService: ApplicationService) {}
@@ -92,7 +92,7 @@ export class ApplicationsController {
 
 @ApiTags('devices')
 @Controller('api/v1/devices/:deviceId/apps')
-@UseGuards(JwtAuthGuard)
+@UseGuards(FirebaseAuthGuard)
 @ApiBearerAuth()
 export class DeviceAppsController {
   constructor(private readonly applicationService: ApplicationService) {}
