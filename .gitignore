@@ -2,7 +2,7 @@
 
 # Prisma / Database
 .prisma/
-schema.prisma
+# schema.prisma est versionné (contrat de données)
 
 
 .kilo/
@@ -22,8 +22,13 @@ build/
 !.env.example
 *.local.env
 
+# Project governance (always versioned)
+!CLAUDE.md
+!docs/
+
 # Firebase
 .firebase/*
+firebase-service-account.json
 
 # Swagger / OpenAPI
 .DS_Store
@@ -70,7 +75,6 @@ media/
 .temp/
 
 # Marketing / Guidelines (ne pas versionner)
-*.md
 
 # Guidelines and specs
 admin_guideline.md
@@ -97,7 +101,7 @@ vitest.config.e2e.ts
 test-connection.mjs
 
 # Specific to api.tiloo.app
-api.tiloo.app/database/
+# api.tiloo.app/database/ est versionné (schema.prisma)
 api.tiloo.app/.output/
 api.tiloo.app/.env
 
@@ -110,5 +114,9 @@ dashboard.tiloo.app/.env
 parents.tiloo.app/.output/
 parents.tiloo.app/.nuxt/
 parents.tiloo.app/.env
+
+# Project governance (always versioned - must come after any broad ignore rules)
+!CLAUDE.md
+!docs/
 
 # End of .gitignore

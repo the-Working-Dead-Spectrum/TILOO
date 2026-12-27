@@ -1,0 +1,43 @@
+---
+id: T-001
+title: Migrate database layer to Prisma Client
+status: todo
+owner: fullstack-devops
+author_of_code: 
+priority: P0
+size: L
+---
+
+## Context
+The backend architecture (`api_guideline.md`) specifies Prisma as the ORM, and a complete `schema.prisma` already exists (`api.tiloo.app/database/schema.prisma`, 25 models). However, the effective code uses `pg.Pool` directly via `PrismaService` and `BaseRepository` with raw SQL string concatenation. This creates an inconsistency between the reference architecture, the data contract, and the implementation.
+
+## User story
+As a backend developer, I want the data access layer to use Prisma Client so that queries are type-safe, migrations are versioned, and the implementation matches the architecture reference.
+
+## Acceptance criteria
+- [ ] `PrismaService` wraps `@prisma/client` instead of `pg.Pool`
+- [ ] `api.tiloo.app/database/schema.prisma` is no longer gitignored and is committed
+- [ ] At least one module repository (e.g. `Families`) is migrated to Prisma Client as a pilot
+- [ ] Raw SQL `BaseRepository` is deprecated or removed for the pilot module
+- [ ] Unit tests exist for the pilot repository
+- [ ] TypeScript compilation passes (`tsc --noEmit` or equivalent)
+
+## Out of scope
+- Migrating all 15 modules in this task (pilot only)
+- Changing database schema (the existing `schema.prisma` is the source of truth)
+- Deployment or CI/CD changes
+
+## Technical notes
+- `schema.prisma` uses PostgreSQL with UUID primary keys
+- `DATABASE_URL` is read from environment via `@nestjs/config`
+- `PrismaService` currently implements `OnModuleInit` / `OnModuleDestroy` with `pg.Pool`
+- Related memory: [[prisma-schema-exists]]
+
+## Implementation log
+(filled by the implementer)
+
+## Review
+(filled by tech-lead-po)
+
+## QA report
+(filled by the QA agent)
