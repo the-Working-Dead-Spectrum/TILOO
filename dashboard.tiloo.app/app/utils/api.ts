@@ -64,6 +64,8 @@ async function apiRequest<T>(
     ...options
   });
 
+  console.log(response);
+
   if (!response.ok) {
     let errorData: ErrorResponse = {
       type: 'https://api.tiloo.app/errors/unknown',

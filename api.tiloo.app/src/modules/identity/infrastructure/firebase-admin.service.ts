@@ -1,10 +1,13 @@
 import { Injectable, OnModuleInit, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth, type Auth, type DecodedIdToken, type UserRecord } from 'firebase-admin/auth';
+import { JWT } from 'google-auth-library';
 
 @Injectable()
 export class FirebaseAdminService implements OnModuleInit {
   private readonly logger = new Logger(FirebaseAdminService.name);
-  private admin: any;
+  private auth?: Auth;
 
   constructor(private readonly configService: ConfigService) {}
 
@@ -19,40 +22,39 @@ export class FirebaseAdminService implements OnModuleInit {
     }
 
     try {
-      const adminModule = await import('firebase-admin');
-      const admin: any = adminModule.default || adminModule;
-      this.admin = admin;
-      admin.initializeApp({
-        credential: admin.credential.cert({
-          projectId,
-          clientEmail,
-          privateKey,
-        }),
-      });
+      const app = getApps().length
+        ? getApp()
+        : initializeApp({
+            credential: new JWT({
+              email: clientEmail,
+              key: privateKey,
+              projectId,
+              scopes: ['https://www.googleapis.com/auth/cloud-platform'],
+            }) as any,
+          });
+      this.auth = getAuth(app);
       this.logger.log('Firebase Admin SDK initialized');
     } catch (err) {
       this.logger.error('Failed to initialize Firebase Admin SDK', err instanceof Error ? err.stack : String(err));
     }
   }
 
-  async verifyIdToken(idToken: string): Promise<any> {
-    if (!this.admin) {
+  private get client(): Auth {
+    if (!this.auth) {
       throw new Error('Firebase Admin SDK not initialized');
     }
-    return this.admin.auth().verifyIdToken(idToken, true);
+    return this.auth;
   }
 
-  async revokeRefreshTokens(uid: string): Promise<void> {
-    if (!this.admin) {
-      throw new Error('Firebase Admin SDK not initialized');
-    }
-    return this.admin.auth().revokeRefreshTokens(uid);
+  verifyIdToken(idToken: string): Promise<DecodedIdToken> {
+    return this.client.verifyIdToken(idToken, true);
   }
 
-  async getUser(uid: string): Promise<any> {
-    if (!this.admin) {
-      throw new Error('Firebase Admin SDK not initialized');
-    }
-    return this.admin.auth().getUser(uid);
+  revokeRefreshTokens(uid: string): Promise<void> {
+    return this.client.revokeRefreshTokens(uid);
+  }
+
+  getUser(uid: string): Promise<UserRecord> {
+    return this.client.getUser(uid);
   }
 }

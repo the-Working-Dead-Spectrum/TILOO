@@ -124,6 +124,7 @@ export const useAuthStore = defineStore('auth', {
           email: userCredential.user.email ?? '',
           emailVerified: userCredential.user.emailVerified,
         });
+        
 
         this.setGuardian({
           id: response.user.id,

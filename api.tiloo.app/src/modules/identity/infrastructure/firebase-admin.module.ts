@@ -1,6 +1,6 @@
 import { Module, Global } from '@nestjs/common';
 import { FirebaseAdminService } from './firebase-admin.service.js';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule } from '@nestjs/config';
 
 @Global()
 @Module({
@@ -9,11 +9,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
     FirebaseAdminService,
     {
       provide: 'FIREBASE_ADMIN',
-      useFactory: async (configService: ConfigService) => {
-        const service = new FirebaseAdminService(configService);
-        return service;
-      },
-      inject: [ConfigService],
+      useExisting: FirebaseAdminService,
     },
   ],
   exports: [FirebaseAdminService, 'FIREBASE_ADMIN'],

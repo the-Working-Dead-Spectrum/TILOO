@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, Global } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AuthController } from './presentation/auth.controller.js';
 import { AuthService } from './application/auth.service.js';
@@ -12,10 +12,12 @@ import { PrismaAdminRolePermissionRepository } from './infrastructure/prisma-adm
 import { PrismaUserAdminRoleRepository } from './infrastructure/prisma-user-admin-role.repository.js';
 import { FirebaseAdminModule } from './infrastructure/firebase-admin.module.js';
 import { FirebaseAuthGuard } from './infrastructure/firebase-auth.guard.js';
+import { FirebaseTokenGuard } from './infrastructure/firebase-token.guard.js';
 import { Rfc9457ExceptionFilter } from '../../shared/presentation/exceptions/rfc9457.exception.filter.js';
 import { ValidationPipe } from '../../shared/presentation/pipes/validation.pipe.js';
 import { PrismaService } from '../../shared/infrastructure/database/prisma.service.js';
 
+@Global()
 @Module({
   imports: [ConfigModule, FirebaseAdminModule],
   controllers: [AuthController],
@@ -31,6 +33,7 @@ import { PrismaService } from '../../shared/infrastructure/database/prisma.servi
     { provide: 'AdminRolePermissionRepository', useClass: PrismaAdminRolePermissionRepository },
     { provide: 'UserAdminRoleRepository', useClass: PrismaUserAdminRoleRepository },
     FirebaseAuthGuard,
+    FirebaseTokenGuard,
     Rfc9457ExceptionFilter,
     ValidationPipe,
   ],
@@ -44,6 +47,8 @@ import { PrismaService } from '../../shared/infrastructure/database/prisma.servi
     'PermissionRepository',
     'AdminRolePermissionRepository',
     'UserAdminRoleRepository',
+    FirebaseAuthGuard,
+    FirebaseTokenGuard,
   ],
 })
 export class IdentityModule {}

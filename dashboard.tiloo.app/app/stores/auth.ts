@@ -63,26 +63,22 @@ export const useAuthStore = defineStore('auth', {
         const firebaseApp = getFirebaseApp();
         const auth = getAuth(firebaseApp);
         const userCredential = await signInWithEmailAndPassword(auth, email, password);
-        const idToken = await userCredential.user.getIdToken();
 
-        setIdToken(idToken);
-
+        // Sync Firebase user with TILOO account (no auth token needed -
+        // sync endpoint only needs firebaseUid and email)
         const response = await authApi.sync({
           firebaseUid: userCredential.user.uid,
           email: userCredential.user.email ?? email,
           emailVerified: userCredential.user.emailVerified,
         });
 
+        console.log(response);
+
         this.setGuardian({
           id: response.user.id,
           email: response.user.email,
           role: response.user.role ?? 'user',
           isActive: response.user.status === 'active',
-        });
-
-        this.setTokens({
-          accessToken: idToken,
-          refreshToken: idToken,
         });
 
         return response;
@@ -115,10 +111,9 @@ export const useAuthStore = defineStore('auth', {
         const auth = getAuth(firebaseApp);
         const provider = new GoogleAuthProvider();
         const userCredential = await signInWithPopup(auth, provider);
-        const idToken = await userCredential.user.getIdToken();
 
-        setIdToken(idToken);
-
+        // Sync Firebase user with TILOO account (no auth token needed -
+        // sync endpoint only needs firebaseUid and email)
         const response = await authApi.sync({
           firebaseUid: userCredential.user.uid,
           email: userCredential.user.email ?? '',
@@ -130,11 +125,6 @@ export const useAuthStore = defineStore('auth', {
           email: response.user.email,
           role: response.user.role ?? 'user',
           isActive: response.user.status === 'active',
-        });
-
-        this.setTokens({
-          accessToken: idToken,
-          refreshToken: idToken,
         });
 
         return response;

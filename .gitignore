@@ -4,6 +4,9 @@
 .prisma/
 schema.prisma
 
+
+.kilo/
+
 # Dependencies
 node_modules/
 pnpm-lock.yaml
@@ -96,13 +99,16 @@ test-connection.mjs
 # Specific to api.tiloo.app
 api.tiloo.app/database/
 api.tiloo.app/.output/
+api.tiloo.app/.env
 
 # Specific to dashboard.tiloo.app
 dashboard.tiloo.app/.output/
 dashboard.tiloo.app/.nuxt/
+dashboard.tiloo.app/.env
 
 # Specific to parents.tiloo.app
 parents.tiloo.app/.output/
 parents.tiloo.app/.nuxt/
+parents.tiloo.app/.env
 
 # End of .gitignore

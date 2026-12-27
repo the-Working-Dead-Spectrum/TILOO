@@ -3,7 +3,9 @@ export interface UserRepository {
   findByEmail(email: string): Promise<User | null>;
   findById(id: string): Promise<User | null>;
   create(data: CreateUserInput): Promise<User>;
+  createWithFamily(data: CreateUserInput): Promise<User>;
   update(args: { where: { id: string }; data: UpdateUserInput }): Promise<User>;
+  linkFirebaseUid(id: string, firebaseUid: string): Promise<User>;
   incrementFailedAttempts(id: string): Promise<void>;
   resetFailedAttempts(id: string): Promise<void>;
 }
@@ -20,6 +22,7 @@ export interface User {
   mfaEnabled: boolean;
   mfaSecret?: string;
   mfaType?: string;
+  familyId?: string;
   createdAt: Date;
   updatedAt: Date;
   deletedAt?: Date;

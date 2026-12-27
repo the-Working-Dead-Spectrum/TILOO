@@ -46,6 +46,38 @@ export class PrismaUserRepository extends BaseRepository implements UserReposito
     return this.mapToDomain(record);
   }
 
+  async createWithFamily(data: CreateUserInput): Promise<User> {
+    const familyResult = await this.createFamily();
+    const record = await BaseRepository.prototype.create.call(this, {
+      data: {
+        firebase_uid: data.firebaseUid,
+        email: data.email,
+        email_verified: data.emailVerified ?? false,
+        family_id: familyResult.id,
+        status: 'active',
+        mfa_enabled: false,
+      } as any,
+    });
+    return this.mapToDomain(record);
+  }
+
+  private async createFamily(): Promise<{ id: string }> {
+    const result = await this.pool.query(
+      `INSERT INTO family DEFAULT VALUES RETURNING id`
+    );
+    return result.rows[0];
+  }
+
+  async linkFirebaseUid(id: string, firebaseUid: string): Promise<User> {
+    const record = await BaseRepository.prototype.update.call(this, {
+      where: { id },
+      data: {
+        firebase_uid: firebaseUid,
+      } as any,
+    });
+    return this.mapToDomain(record);
+  }
+
   async update(args: { where: { id: string }; data: UpdateUserInput }): Promise<User> {
     const record = await BaseRepository.prototype.update.call(this, args);
     return this.mapToDomain(record);
@@ -72,6 +104,7 @@ export class PrismaUserRepository extends BaseRepository implements UserReposito
       mfaEnabled: record.mfa_enabled,
       mfaSecret: record.mfa_secret,
       mfaType: record.mfa_type,
+      familyId: record.family_id,
       createdAt: record.created_at,
       updatedAt: record.updated_at,
       deletedAt: record.deleted_at,

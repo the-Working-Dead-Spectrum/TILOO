@@ -1,5 +1,7 @@
 import { Injectable, Inject } from '@nestjs/common';
 import type {
+  AdminRoleRepository,
+  UserAdminRoleRepository,
   UserRepository,
   User,
 } from '../domain/interfaces.js';
@@ -57,6 +59,8 @@ export class AuthService {
     @Inject('AuthProviderRepository') private readonly authProviderRepository: AuthProviderRepository,
     @Inject('SessionRepository') private readonly sessionRepository: SessionRepository,
     @Inject('DevicePushTokenRepository') private readonly pushTokenRepository: DevicePushTokenRepository,
+    @Inject('AdminRoleRepository') private readonly adminRoleRepository: AdminRoleRepository,
+    @Inject('UserAdminRoleRepository') private readonly userAdminRoleRepository: UserAdminRoleRepository,
   ) {}
 
   async syncFirebase(input: SyncFirebaseInput): Promise<SyncFirebaseOutput> {
@@ -78,6 +82,15 @@ export class AuthService {
         });
       }
 
+      // S'assurer qu'un rôle est assigné à l'utilisateur existant
+      const adminRole = await this.adminRoleRepository.findByName('super_administrator');
+      if (adminRole) {
+        const existingRoles = await this.userAdminRoleRepository.findRolesByUserId(user.id);
+        if (!existingRoles.includes(adminRole.name)) {
+          await this.userAdminRoleRepository.assign(user.id, adminRole.id);
+        }
+      }
+
       return { user, isNewUser: false };
     }
 
@@ -92,6 +105,12 @@ export class AuthService {
         email: input.email,
         emailVerified: input.emailVerified ?? false,
       });
+
+      // Assigner le rôle super_administrator aux nouveaux utilisateurs
+      const adminRole = await this.adminRoleRepository.findByName('super_administrator');
+      if (adminRole) {
+        await this.userAdminRoleRepository.assign(user.id, adminRole.id);
+      }
     }
 
     return { user, isNewUser: !existingByEmail };
