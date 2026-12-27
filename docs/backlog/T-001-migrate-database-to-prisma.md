@@ -34,7 +34,14 @@ As a backend developer, I want the data access layer to use Prisma Client so tha
 - Related memory: [[prisma-schema-exists]]
 
 ## Implementation log
-(filled by the implementer)
+- [x] `PrismaService` refactored to extend `PrismaClient` instead of wrapping `pg.Pool`
+- [x] `PrismaFamilyRepository` migrated from `BaseRepository`/`pg.Pool` to direct `PrismaService` injection with `this.prisma.family`
+- [x] Unit test `prisma-family.repository.spec.ts` created with mocked `PrismaService`
+- [x] `tsc --noEmit` compilation check (passed, zero errors)
+- [x] `npx prisma generate` (passed, Prisma Client v5.22.0 generated)
+- [x] Unit tests: 7/7 passed (vitest)
+
+
 
 ## Review
 (filled by tech-lead-po)
