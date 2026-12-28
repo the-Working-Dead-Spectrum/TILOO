@@ -44,7 +44,7 @@ export interface UpdateUserInput {
   photoUrl?: string;
   status?: 'active' | 'suspended' | 'deleted';
   mfaEnabled?: boolean;
-  mfaSecret?: string;
+  mfaSecret?: string | null;
   mfaType?: string;
 }
 
@@ -78,6 +78,7 @@ export interface SessionRepository {
   revoke(id: string): Promise<void>;
   revokeAllForUser(userId: string): Promise<void>;
   findActiveByUser(userId: string): Promise<Session[]>;
+  findAllByUser(userId: string): Promise<Session[]>;
 }
 
 export interface Session {

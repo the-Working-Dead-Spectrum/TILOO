@@ -142,4 +142,30 @@ describe('PrismaSessionRepository', () => {
       expect(result).toEqual([]);
     });
   });
+
+  describe('findAllByUser', () => {
+    it('should return all sessions (active and revoked) for a user ordered by createdAt desc', async () => {
+      const records = [
+        { id: 'session-2', guardianId: 'user-1', refreshToken: 'tok2', expiresAt: new Date(), createdAt: new Date('2026-01-02'), revokedAt: new Date() },
+        { id: 'session-1', guardianId: 'user-1', refreshToken: 'tok1', expiresAt: new Date(), createdAt: new Date('2026-01-01'), revokedAt: null },
+      ];
+      mockPrismaSession.findMany.mockResolvedValue(records);
+
+      const result = await repository.findAllByUser('user-1');
+
+      expect(mockPrismaSession.findMany).toHaveBeenCalledWith({
+        where: { guardianId: 'user-1' },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(result).toHaveLength(2);
+    });
+
+    it('should return an empty array when no sessions exist', async () => {
+      mockPrismaSession.findMany.mockResolvedValue([]);
+
+      const result = await repository.findAllByUser('user-empty');
+
+      expect(result).toEqual([]);
+    });
+  });
 });
