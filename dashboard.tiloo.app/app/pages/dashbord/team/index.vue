@@ -202,12 +202,13 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
 import { dashboardApi } from '~/utils/api';
+import type { TeamMemberDto } from '~/types/api';
 
 definePageMeta({ middleware: [] });
 
 const authStore = useAuthStore();
 
-const members = ref<any[]>([]);
+const members = ref<TeamMemberDto[]>([]);
 const teamLoading = ref(false);
 const teamError = ref<string | null>(null);
 const showInviteDialog = ref(false);
@@ -249,8 +250,8 @@ async function loadMembers() {
   teamError.value = null;
   try {
     members.value = await dashboardApi.getTeamMembers();
-  } catch (err: any) {
-    teamError.value = err?.message || 'Erreur lors du chargement de l\'équipe';
+  } catch (err: Error) {
+    teamError.value = err.message || 'Erreur lors du chargement de l\'équipe';
   } finally {
     teamLoading.value = false;
   }
@@ -263,14 +264,14 @@ async function handleInvite() {
     showInviteDialog.value = false;
     inviteForm.value = { email: '', roles: [] };
     await loadMembers();
-  } catch (err: any) {
-    teamError.value = err?.message || 'Erreur lors de l\'invitation';
+  } catch (err: Error) {
+    teamError.value = err.message || 'Erreur lors de l\'invitation';
   } finally {
     inviteLoading.value = false;
   }
 }
 
-async function toggleMember(member: any) {
+async function toggleMember(member: TeamMemberDto) {
   try {
     if (member.isActive) {
       await dashboardApi.deactivateTeamMember(member.id);
@@ -278,8 +279,8 @@ async function toggleMember(member: any) {
       await dashboardApi.reactivateTeamMember(member.id);
     }
     await loadMembers();
-  } catch (err: any) {
-    teamError.value = err?.message || 'Erreur lors de la modification';
+  } catch (err: Error) {
+    teamError.value = err.message || 'Erreur lors de la modification';
   }
 }
 </script>

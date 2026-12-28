@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import type { FamilyDto } from '~/types/api';
+
 const props = defineProps<{
-  family: any;
+  family: FamilyDto;
 }>();
 
 const emit = defineEmits(['suspend', 'reactivate']);

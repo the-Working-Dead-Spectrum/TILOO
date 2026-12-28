@@ -7,7 +7,8 @@
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "lint": "oxlint --type-aware app/"
+    "lint": "oxlint --type-aware app/",
+    "test": "vitest run"
   },
   "dependencies": {
     "@nuxtjs/tailwindcss": "^6.14.0",
@@ -19,9 +20,10 @@
     "vue-router": "^5.5.3"
   },
   "devDependencies": {
-    "@types/node": "^26.6.12",
+    "@types/node": "^24.19.5",
     "oxlint": "^1.99.0",
     "oxlint-tsgolint": "^7.1.2000",
-    "typescript": "^7.1.2"
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
   }
 }

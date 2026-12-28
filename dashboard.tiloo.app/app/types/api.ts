@@ -99,3 +99,59 @@ export interface AnnouncementDto {
   publishedAt: Date;
   expiresAt?: Date;
 }
+
+// --- Éducation ---
+
+export interface EducationContentDto {
+  id: string;
+  title: string;
+  category: string;
+  ageBand: string;
+  language: string;
+  url: string;
+  rightsProof: string;
+  status: 'publie' | 'brouillon' | 'relecture' | 'retire';
+}
+
+// --- Familles ---
+
+export interface DeviceDto {
+  id: string;
+  name: string;
+  version: string;
+}
+
+export interface FamilyDto {
+  id: string;
+  emailMasked: string;
+  accountState: 'active' | 'suspended';
+  devices: DeviceDto[];
+}
+
+// --- Équipe ---
+
+export interface TeamMemberDto {
+  id: string;
+  email: string;
+  roles: string[];
+  isActive: boolean;
+  mfaEnabled: boolean;
+  lastLoginAt: string | null;
+}
+
+// --- Sites ---
+
+export interface SiteDto {
+  id: string;
+  name: string;
+  url: string;
+}
+
+// --- Support ---
+
+export interface SupportTicketDto {
+  id: string;
+  title: string;
+  status: string;
+  createdAt: string;
+}

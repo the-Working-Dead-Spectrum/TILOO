@@ -171,12 +171,13 @@ import { ref, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
 import ContentCard from '~/components/dashboard/ContentCard.vue';
 import { dashboardApi } from '~/utils/api';
+import type { EducationContentDto } from '~/types/api';
 
 definePageMeta({ middleware: [] });
 
 const authStore = useAuthStore();
 
-const contents = ref<any[]>([]);
+const contents = ref<EducationContentDto[]>([]);
 const loading = ref(false);
 const error = ref<string | null>(null);
 const showCreateDialog = ref(false);
@@ -213,8 +214,8 @@ async function loadContents() {
   error.value = null;
   try {
     contents.value = await dashboardApi.getEducationContents();
-  } catch (err: any) {
-    error.value = err?.message || 'Erreur lors du chargement';
+  } catch (err: Error) {
+    error.value = err.message || 'Erreur lors du chargement';
   } finally {
     loading.value = false;
   }
@@ -227,8 +228,8 @@ async function handleCreate() {
     showCreateDialog.value = false;
     form.value = { title: '', category: '', ageBand: '', language: '', url: '', rightsProof: '' };
     await loadContents();
-  } catch (err: any) {
-    error.value = err?.message || 'Erreur lors de la création';
+  } catch (err: Error) {
+    error.value = err.message || 'Erreur lors de la création';
   } finally {
     createLoading.value = false;
   }
@@ -238,8 +239,8 @@ async function handlePublish(contentId: string) {
   try {
     await dashboardApi.publishEducationContent(contentId);
     await loadContents();
-  } catch (err: any) {
-    error.value = err?.message || 'Erreur lors de la publication';
+  } catch (err: Error) {
+    error.value = err.message || 'Erreur lors de la publication';
   }
 }
 
@@ -247,8 +248,8 @@ async function handleWithdraw(contentId: string) {
   try {
     await dashboardApi.withdrawEducationContent(contentId);
     await loadContents();
-  } catch (err: any) {
-    error.value = err?.message || 'Erreur lors du retrait';
+  } catch (err: Error) {
+    error.value = err.message || 'Erreur lors du retrait';
   }
 }
 </script>

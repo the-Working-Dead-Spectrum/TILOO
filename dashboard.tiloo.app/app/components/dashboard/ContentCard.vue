@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import type { EducationContentDto } from '~/types/api';
+
 const props = defineProps<{
-  content: any;
+  content: EducationContentDto;
 }>();
 
 const emit = defineEmits(['publish', 'withdraw']);

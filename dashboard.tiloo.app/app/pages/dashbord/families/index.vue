@@ -100,14 +100,15 @@ import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
 import FamilyCard from '~/components/dashboard/FamilyCard.vue';
 import { dashboardApi } from '~/utils/api';
+import type { FamilyDto } from '~/types/api';
 
 definePageMeta({ middleware: [] });
 
 const authStore = useAuthStore();
 
 const searchQuery = ref('');
-const families = ref<any[]>([]);
-const selectedFamily = ref<any>(null);
+const families = ref<FamilyDto[]>([]);
+const selectedFamily = ref<FamilyDto | null>(null);
 const loading = ref(false);
 const error = ref<string | null>(null);
 
@@ -134,8 +135,8 @@ async function searchFamilies() {
   error.value = null;
   try {
     families.value = await dashboardApi.searchFamilies(searchQuery.value);
-  } catch (err: any) {
-    error.value = err?.message || 'Erreur lors de la recherche';
+  } catch (err: Error) {
+    error.value = err.message || 'Erreur lors de la recherche';
   } finally {
     loading.value = false;
   }
@@ -145,8 +146,8 @@ async function handleSuspend(familyId: string) {
   try {
     await dashboardApi.suspendFamily(familyId);
     await searchFamilies();
-  } catch (err: any) {
-    error.value = err?.message || 'Erreur lors de la suspension';
+  } catch (err: Error) {
+    error.value = err.message || 'Erreur lors de la suspension';
   }
 }
 
@@ -154,8 +155,8 @@ async function handleReactivate(familyId: string) {
   try {
     await dashboardApi.reactivateFamily(familyId);
     await searchFamilies();
-  } catch (err: any) {
-    error.value = err?.message || 'Erreur lors de la réactivation';
+  } catch (err: Error) {
+    error.value = err.message || 'Erreur lors de la réactivation';
   }
 }
 </script>

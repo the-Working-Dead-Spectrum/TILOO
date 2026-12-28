@@ -11,6 +11,10 @@
       <span class="material-symbols-outlined text-[32px] text-outline-variant" aria-hidden="true">hourglass_empty</span>
     </div>
 
+    <div v-else-if="setupError" class="mt-gutter-md p-gutter-md rounded-lg bg-error-container text-on-error-container">
+      <span class="font-body text-body-md">{{ setupError }}</span>
+    </div>
+
     <div v-else-if="mfaEnabled" class="rounded-lg p-gutter-md bg-success-container text-on-success-container flex items-center gap-gutter-sm">
       <span class="material-symbols-outlined text-[24px]" aria-hidden="true">check_circle</span>
       <span class="font-body text-body-md">La double authentification est activée sur votre compte.</span>
@@ -68,35 +72,61 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
-import { authApi } from '~/utils/api';
+import { authApi, ApiError } from '~/utils/api';
 
 const authStore = useAuthStore();
 
-const qrCodeUrl = ref(null);
-const secret = ref(null);
+const qrCodeUrl = ref<string | null>(null);
+const secret = ref<string | null>(null);
 const verificationToken = ref('');
 const verifying = ref(false);
-const verifyError = ref(null);
+const verifyError = ref<string | null>(null);
+const setupError = ref<string | null>(null);
 const mfaEnabled = ref(false);
 const loading = ref(true);
 
+function mapErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    switch (err.code) {
+      case 'INVALID_TOKEN':
+      case 'TOKEN_INVALID':
+        return 'Code de vérification invalide.';
+      case 'SETUP_EXPIRED':
+      case 'MFA_SETUP_EXPIRED':
+        return 'La configuration MFA a expiré. Veuillez recommencer la configuration.';
+      default:
+        return err.detail || 'Une erreur est survenue.';
+    }
+  }
+  if (err instanceof Error) {
+    return err.message || 'Erreur réseau. Veuillez réessayer.';
+  }
+  return 'Une erreur est survenue.';
+}
+
 onMounted(async () => {
   try {
-    // Check if MFA is enabled using existing guardian data
+    const guardianId = authStore.guardianId;
+    const guardianEmail = authStore.guardianEmail;
+
+    if (!guardianId || !guardianEmail) {
+      setupError.value = 'Impossible d’identifier votre compte. Veuillez vous reconnecter.';
+      return;
+    }
+
     const userRes = await authApi.sync({
-      firebaseUid: authStore.guardianId ?? '',
-      email: authStore.guardianEmail ?? '',
+      firebaseUid: guardianId,
+      email: guardianEmail,
     });
     mfaEnabled.value = userRes.user?.mfaEnabled === true;
 
     if (!mfaEnabled.value) {
-      // Generate MFA setup
-      const setupRes = await authApi.mfaSetup({ email: authStore.guardianEmail ?? '' });
+      const setupRes = await authApi.mfaSetup({ email: guardianEmail });
       qrCodeUrl.value = setupRes.qrCodeUrl;
       secret.value = setupRes.secret;
     }
   } catch (e) {
-    console.error(e);
+    setupError.value = mapErrorMessage(e);
   } finally {
     loading.value = false;
   }
@@ -105,16 +135,24 @@ onMounted(async () => {
 async function handleVerify() {
   verifying.value = true;
   verifyError.value = null;
+
+  const guardianId = authStore.guardianId;
+  if (!guardianId || !secret.value) {
+    verifyError.value = 'Données de configuration manquantes. Veuillez recommencer la configuration.';
+    verifying.value = false;
+    return;
+  }
+
   try {
     await authApi.mfaEnable({
-      userId: authStore.guardianId ?? 'current',
+      userId: guardianId,
       secret: secret.value,
       token: verificationToken.value,
     });
     mfaEnabled.value = true;
     verificationToken.value = '';
   } catch (e) {
-    verifyError.value = e?.message || 'Code invalide';
+    verifyError.value = mapErrorMessage(e);
   } finally {
     verifying.value = false;
   }

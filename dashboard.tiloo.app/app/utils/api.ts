@@ -8,7 +8,14 @@ import type {
   DeviceVersionDto,
   CompatibleDeviceDto,
   ErrorResponse,
+  EducationContentDto,
+  FamilyDto,
+  TeamMemberDto,
+  SiteDto,
+  SupportTicketDto,
 } from '~/types/api';
+
+import { useRuntimeConfig } from '#app';
 
 class ApiError extends Error {
   status: number;
@@ -113,27 +120,27 @@ export const dashboardApi = {
   getComplianceRequests: () => apiRequest<{ id: string; type: string; requesterEmail: string; status: string; identityVerified: boolean; createdAt: string }[]>('/admin/compliance/requests'),
 
   // Éducation
-  getEducationContents: () => apiRequest<any[]>('/admin/education'),
-  createEducationContent: (dto: any) => apiRequest<any>('/admin/education', { method: 'POST', body: JSON.stringify(dto) }),
-  publishEducationContent: (contentId: string) => apiRequest<any>(`/admin/education/${encodeURIComponent(contentId)}/publish`, { method: 'POST', body: JSON.stringify({ rightsProof: '' }) }),
-  withdrawEducationContent: (contentId: string) => apiRequest<any>(`/admin/education/${encodeURIComponent(contentId)}/withdraw`, { method: 'POST' }),
+  getEducationContents: () => apiRequest<EducationContentDto[]>('/admin/education'),
+  createEducationContent: (dto: EducationContentDto) => apiRequest<EducationContentDto>('/admin/education', { method: 'POST', body: JSON.stringify(dto) }),
+  publishEducationContent: (contentId: string) => apiRequest<EducationContentDto>(`/admin/education/${encodeURIComponent(contentId)}/publish`, { method: 'POST', body: JSON.stringify({ rightsProof: '' }) }),
+  withdrawEducationContent: (contentId: string) => apiRequest<EducationContentDto>(`/admin/education/${encodeURIComponent(contentId)}/withdraw`, { method: 'POST' }),
 
   // Familles
-  searchFamilies: (search: string) => apiRequest<any[]>('/admin/families/search', { method: 'GET', params: { search } }),
-  suspendFamily: (familyId: string) => apiRequest<any>(`/admin/families/${encodeURIComponent(familyId)}/suspend`, { method: 'PATCH', body: JSON.stringify({ motif: 'Suspension administrateur' }) }),
-  reactivateFamily: (familyId: string) => apiRequest<any>(`/admin/families/${encodeURIComponent(familyId)}/reactivate`, { method: 'PATCH', body: JSON.stringify({ motif: 'Réactivation administrateur' }) }),
+  searchFamilies: (search: string) => apiRequest<FamilyDto[]>('/admin/families/search', { method: 'GET', params: { search } }),
+  suspendFamily: (familyId: string) => apiRequest<FamilyDto>(`/admin/families/${encodeURIComponent(familyId)}/suspend`, { method: 'PATCH', body: JSON.stringify({ motif: 'Suspension administrateur' }) }),
+  reactivateFamily: (familyId: string) => apiRequest<FamilyDto>(`/admin/families/${encodeURIComponent(familyId)}/reactivate`, { method: 'PATCH', body: JSON.stringify({ motif: 'Réactivation administrateur' }) }),
 
   // Sites
-  getSites: () => apiRequest<any[]>('/admin/sites'),
+  getSites: () => apiRequest<SiteDto[]>('/admin/sites'),
 
   // Support
-  getSupportTickets: () => apiRequest<any[]>('/admin/support/tickets'),
+  getSupportTickets: () => apiRequest<SupportTicketDto[]>('/admin/support/tickets'),
 
   // Équipe
-  getTeamMembers: () => apiRequest<any[]>('/admin/team'),
-  inviteTeamMember: (dto: { email: string; roles: string[] }) => apiRequest<any>('/admin/team/invitations', { method: 'POST', body: JSON.stringify(dto) }),
-  deactivateTeamMember: (memberId: string) => apiRequest<any>(`/admin/team/${encodeURIComponent(memberId)}/deactivate`, { method: 'PATCH' }),
-  reactivateTeamMember: (memberId: string) => apiRequest<any>(`/admin/team/${encodeURIComponent(memberId)}/reactivate`, { method: 'PATCH' }),
+  getTeamMembers: () => apiRequest<TeamMemberDto[]>('/admin/team'),
+  inviteTeamMember: (dto: { email: string; roles: string[] }) => apiRequest<TeamMemberDto>('/admin/team/invitations', { method: 'POST', body: JSON.stringify(dto) }),
+  deactivateTeamMember: (memberId: string) => apiRequest<TeamMemberDto>(`/admin/team/${encodeURIComponent(memberId)}/deactivate`, { method: 'PATCH' }),
+  reactivateTeamMember: (memberId: string) => apiRequest<TeamMemberDto>(`/admin/team/${encodeURIComponent(memberId)}/reactivate`, { method: 'PATCH' }),
 };
 
 export const authApi = {
@@ -178,7 +185,7 @@ export const authApi = {
 
   // MFA
   mfaSetup: (dto: { email: string }) => apiRequest<{ qrCodeUrl: string; secret: string }>('/admin/mfa/setup', { method: 'POST', body: JSON.stringify(dto) }),
-  mfaEnable: (dto: { userId: string; secret: string; token: string }) => apiRequest<any>('/admin/mfa/enable', { method: 'POST', body: JSON.stringify(dto) }),
+  mfaEnable: (dto: { userId: string; secret: string; token: string }) => apiRequest<{ success: boolean }>('/admin/mfa/enable', { method: 'POST', body: JSON.stringify(dto) }),
 
   // Enregistrer un token FCM
   registerPushToken: (dto: {
