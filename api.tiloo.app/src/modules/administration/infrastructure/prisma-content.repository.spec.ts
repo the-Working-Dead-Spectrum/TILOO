@@ -117,6 +117,23 @@ describe('PrismaContentRepository (admin)', () => {
       expect(result.title).toBe('T2');
       expect(result.status).toBe('publie');
     });
+
+    it('treats a malicious value as a bound parameter, not raw SQL', async () => {
+      const row = {
+        id: 'c-1', title: 'T2', description: null, category: 'MATH', ageBand: '6-9',
+        language: 'fr', url: 'http://x', rightsProof: null, status: 'publie',
+        previewUrl: null, createdAt: new Date(), updatedAt: new Date(),
+        publishedAt: new Date(), withdrawnAt: null,
+      };
+      mockPrismaService.$queryRaw.mockResolvedValue([row]);
+
+      await repository.update('c-1', { title: "'; DROP TABLE educational_content; --" });
+
+      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string; values: unknown[] };
+      expect(call.query).not.toContain("'; DROP TABLE educational_content; --");
+      expect(call.values).toContain("'; DROP TABLE educational_content; --");
+      expect(call.query).toContain('title = $1');
+    });
   });
 
   describe('delete', () => {

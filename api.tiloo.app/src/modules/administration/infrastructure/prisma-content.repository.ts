@@ -69,7 +69,7 @@ export class PrismaContentRepository implements ContentRepository {
   }
 
   async update(id: string, data: UpdateContentInput): Promise<ContentItem> {
-    const setParts: string[] = [];
+    const setParts: any[] = [];
 
     const fieldMap: Record<string, string> = {
       title: 'title',
@@ -85,13 +85,14 @@ export class PrismaContentRepository implements ContentRepository {
     for (const [key, value] of Object.entries(data ?? {})) {
       if (value === undefined) continue;
       const dbField = fieldMap[key] ?? key;
-      setParts.push(`${dbField} = ${JSON.stringify(value)}`);
+      // Valeur paramétrée (pas d'interpolation brute): protection contre l'injection SQL.
+      setParts.push(sql`${sql.raw(dbField)} = ${value}`);
     }
 
-    setParts.push(`updated_at = NOW()`);
+    setParts.push(sql.raw(`updated_at = NOW()`));
 
     const result = await this.prisma.$queryRaw(sql`
-      UPDATE educational_content SET ${sql.join(setParts.map((s) => sql.raw(s)), ', ')}
+      UPDATE educational_content SET ${sql.join(setParts, ', ')}
       WHERE id = ${id}
       RETURNING id, title, description, category, age_band as "ageBand", language, url,
                 rights_proof as "rightsProof", status, preview_url as "previewUrl",

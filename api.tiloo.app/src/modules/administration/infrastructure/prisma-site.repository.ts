@@ -65,7 +65,7 @@ export class PrismaSiteRepository implements SiteRepository {
   }
 
   async update(id: string, data: UpdateSiteInput): Promise<Site> {
-    const setParts: string[] = [];
+    const setParts: any[] = [];
 
     const fieldMap: Record<string, string> = {
       name: 'name',
@@ -78,13 +78,14 @@ export class PrismaSiteRepository implements SiteRepository {
     for (const [key, value] of Object.entries(data ?? {})) {
       if (value === undefined) continue;
       const dbField = fieldMap[key] ?? key;
-      setParts.push(`${dbField} = ${JSON.stringify(value)}`);
+      // Valeur paramétrée (pas d'interpolation brute): protection contre l'injection SQL.
+      setParts.push(sql`${sql.raw(dbField)} = ${value}`);
     }
 
-    setParts.push(`updated_at = NOW()`);
+    setParts.push(sql.raw(`updated_at = NOW()`));
 
     const result = await this.prisma.$queryRaw(sql`
-      UPDATE site SET ${sql.join(setParts.map((s) => sql.raw(s)), ', ')}
+      UPDATE site SET ${sql.join(setParts, ', ')}
       WHERE id = ${id}
       RETURNING id, name, url, age_band as "ageBand", category, status,
                 (SELECT COUNT(*) FROM site_report WHERE site_id = s.id) as "reportCount",

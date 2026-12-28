@@ -109,6 +109,24 @@ describe('PrismaSiteRepository', () => {
       expect(result.name).toBe('Site2');
       expect(result.status).toBe('signale');
     });
+
+    it('treats a malicious value as a bound parameter, not raw SQL', async () => {
+      const row = {
+        id: 's-1', name: 'Site2', url: 'http://x', ageBand: '6-9', category: 'EDU',
+        status: 'signale', reportCount: 0, createdAt: new Date(), updatedAt: new Date(),
+      };
+      mockPrismaService.$queryRaw.mockResolvedValue([row]);
+
+      await repository.update('s-1', { name: "'; DROP TABLE site; --" });
+
+      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string; values: unknown[] };
+      // The malicious string must NOT be interpolated raw into the query text
+      expect(call.query).not.toContain("'; DROP TABLE site; --");
+      // It must be passed as a bound parameter value
+      expect(call.values).toContain("'; DROP TABLE site; --");
+      // The query must use parameterized placeholders
+      expect(call.query).toContain('name = $1');
+    });
   });
 
   describe('delete', () => {

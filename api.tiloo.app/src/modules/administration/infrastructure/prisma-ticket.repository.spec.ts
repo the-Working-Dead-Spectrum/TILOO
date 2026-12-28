@@ -108,6 +108,21 @@ describe('PrismaTicketRepository', () => {
 
       expect(result.status).toBe('resolu');
     });
+
+    it('treats a malicious value as a bound parameter, not raw SQL', async () => {
+      const row = {
+        id: 'tk-1', title: 'T1', description: 'D1', familyId: 'f-1', status: 'resolu',
+        assigneeId: 'g-1', createdById: 'g-1', createdAt: new Date(), updatedAt: new Date(), resolvedAt: new Date(),
+      };
+      mockPrismaService.$queryRaw.mockResolvedValue([row]);
+
+      await repository.update('tk-1', { status: "'; DROP TABLE support_ticket; --" as any });
+
+      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string; values: unknown[] };
+      expect(call.query).not.toContain("'; DROP TABLE support_ticket; --");
+      expect(call.values).toContain("'; DROP TABLE support_ticket; --");
+      expect(call.query).toContain('status = $1');
+    });
   });
 
   describe('findResponses', () => {
