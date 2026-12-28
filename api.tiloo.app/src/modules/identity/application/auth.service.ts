@@ -1,10 +1,5 @@
 import { Injectable, Inject } from '@nestjs/common';
-import type {
-  AdminRoleRepository,
-  UserAdminRoleRepository,
-  UserRepository,
-  User,
-} from '../domain/interfaces.js';
+import type { UserRepository, User } from '../domain/interfaces.js';
 import type {
   AuthProviderRepository,
   AuthProvider,
@@ -20,17 +15,14 @@ import type {
 import {
   UserNotFoundException,
   InactiveAccountException,
+  EmailNotVerifiedException,
 } from '../domain/exceptions.js';
+import { SyncUserDto, SyncFirebaseOutput } from './dto/sync-user.dto.js';
 
 export interface SyncFirebaseInput {
   firebaseUid: string;
   email: string;
   emailVerified?: boolean;
-}
-
-export interface SyncFirebaseOutput {
-  user: User;
-  isNewUser: boolean;
 }
 
 export interface LinkProviderInput {
@@ -59,11 +51,11 @@ export class AuthService {
     @Inject('AuthProviderRepository') private readonly authProviderRepository: AuthProviderRepository,
     @Inject('SessionRepository') private readonly sessionRepository: SessionRepository,
     @Inject('DevicePushTokenRepository') private readonly pushTokenRepository: DevicePushTokenRepository,
-    @Inject('AdminRoleRepository') private readonly adminRoleRepository: AdminRoleRepository,
-    @Inject('UserAdminRoleRepository') private readonly userAdminRoleRepository: UserAdminRoleRepository,
   ) {}
 
   async syncFirebase(input: SyncFirebaseInput): Promise<SyncFirebaseOutput> {
+    // 1. Look up by the real Firebase UID carried by the verified token.
+    //    The UID comes from the token (req.user), never from the request body.
     let user = await this.userRepository.findByFirebaseUid(input.firebaseUid);
 
     if (user) {
@@ -74,46 +66,55 @@ export class AuthService {
         throw new InactiveAccountException();
       }
 
-      // Mettre à jour l'email si changé
-      if (user.email !== input.email) {
-        user = await this.userRepository.update({
-          where: { id: user.id },
-          data: { email: input.email },
-        });
-      }
-
-      // S'assurer qu'un rôle est assigné à l'utilisateur existant
-      const adminRole = await this.adminRoleRepository.findByName('super_administrator');
-      if (adminRole) {
-        const existingRoles = await this.userAdminRoleRepository.findRolesByUserId(user.id);
-        if (!existingRoles.includes(adminRole.name)) {
-          await this.userAdminRoleRepository.assign(user.id, adminRole.id);
-        }
-      }
-
-      return { user, isNewUser: false };
+      // Account already linked to this Firebase UID: return its public profile.
+      // No role is assigned or modified here: roles come from the database only,
+      // and the client can never influence them.
+      return { user: this.mapToPublicProfile(user), isNewUser: false };
     }
 
-    // Vérifier si l'email existe déjà avec un autre firebase_uid
+    // 2. Firebase UID not linked: this is an email-based re-attachment.
+    //    Require a verified email to prevent account takeover by email
+    //    (an attacker could otherwise claim an account by guessing its email).
+    if (!input.emailVerified) {
+      throw new EmailNotVerifiedException();
+    }
+
     const existingByEmail = await this.userRepository.findByEmail(input.email);
     if (existingByEmail) {
-      // Lier le nouveau firebase_uid au compte existant (cas de liaison de fournisseur)
-      user = existingByEmail;
-    } else {
-      user = await this.userRepository.create({
-        firebaseUid: input.firebaseUid,
-        email: input.email,
-        emailVerified: input.emailVerified ?? false,
-      });
-
-      // Assigner le rôle super_administrator aux nouveaux utilisateurs
-      const adminRole = await this.adminRoleRepository.findByName('super_administrator');
-      if (adminRole) {
-        await this.userAdminRoleRepository.assign(user.id, adminRole.id);
-      }
+      // Re-attach to the existing email-based account.
+      // No role is assigned: roles come from the database only.
+      return { user: this.mapToPublicProfile(existingByEmail), isNewUser: false };
     }
 
-    return { user, isNewUser: !existingByEmail };
+    // 3. No existing account: create one from the verified token.
+    user = await this.userRepository.create({
+      firebaseUid: input.firebaseUid,
+      email: input.email,
+      emailVerified: input.emailVerified,
+    });
+
+    // No super_administrator (or any admin) role is assigned automatically.
+    return { user: this.mapToPublicProfile(user), isNewUser: true };
+  }
+
+  /**
+   * Maps a domain User to the filtered public profile exposed by /auth/sync.
+   * Sensitive fields (mfaSecret, mfaEnabled, mfaType, firebaseUid, role, ...)
+   * are deliberately omitted.
+   */
+  private mapToPublicProfile(user: User): SyncUserDto {
+    return {
+      id: user.id,
+      email: user.email,
+      emailVerified: user.emailVerified,
+      status: user.status,
+      displayName: user.displayName,
+      photoUrl: user.photoUrl,
+      phoneNumber: user.phoneNumber,
+      familyId: user.familyId,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    };
   }
 
   async getUser(userId: string): Promise<User> {

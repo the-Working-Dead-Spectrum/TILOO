@@ -68,10 +68,12 @@ export class FirebaseAuthGuard extends FirebaseTokenGuard {
       await this.userRepository.linkFirebaseUid(dbUser.id, user.firebaseUid);
     }
 
-    // Attacher l'ID utilisateur et le familyId
+    // Attach the DB user id and the real Firebase UID from the verified token.
+    // firebaseUid must reflect the token's UID (identity source of truth), not
+    // the (currently empty) DB column, which the Prisma schema does not store yet.
     request.user = {
       sub: dbUser.id,
-      firebaseUid: dbUser.firebaseUid,
+      firebaseUid: user.firebaseUid,
       email: user.email,
       emailVerified: user.emailVerified,
       role: user.role,
