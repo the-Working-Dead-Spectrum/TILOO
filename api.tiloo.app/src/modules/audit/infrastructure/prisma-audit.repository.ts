@@ -1,49 +1,54 @@
 import { Injectable } from '@nestjs/common';
-import { Pool } from 'pg';
-import { BaseRepository } from '../../../shared/infrastructure/database/base.repository.js';
+import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 import type { AuditRepository, AuditEntry, AuditFilter, CreateAuditEntryInput } from '../domain/interfaces.js';
 
 @Injectable()
-export class PrismaAuditRepository extends BaseRepository implements AuditRepository {
-  constructor() {
-    super(new Pool({ connectionString: process.env.DATABASE_URL }), 'audit_log');
-  }
+export class PrismaAuditRepository implements AuditRepository {
+  constructor(private readonly prisma: PrismaService) {}
 
   async findAll(filters: AuditFilter): Promise<AuditEntry[]> {
-    const where: any = {};
+    const where: Record<string, unknown> = {};
     if (filters.familyId) where.familyId = filters.familyId;
     if (filters.guardianId) where.guardianId = filters.guardianId;
     if (filters.action) where.action = filters.action;
-    
-    const records = await this.findMany({
+
+    const records = await this.prisma.auditLog.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       take: filters.limit ?? 100,
       skip: filters.offset ?? 0,
     });
-    return records.map((r: any) => this.mapToDomain(r));
+    return records.map((record) => this.mapToDomain(record));
   }
 
   async create(data: CreateAuditEntryInput): Promise<AuditEntry> {
-    const record = await this.create({ data } as any);
+    const record = await this.prisma.auditLog.create({
+      data: {
+        familyId: data.familyId,
+        guardianId: data.guardianId,
+        action: data.action,
+        entity: data.entity,
+        entityId: data.entityId,
+        details: data.details,
+      },
+    });
     return this.mapToDomain(record);
   }
 
   async countByAction(action: string): Promise<number> {
-    const records = await this.count({ where: { action } });
-    return records;
+    return this.prisma.auditLog.count({ where: { action } });
   }
 
   private mapToDomain(record: any): AuditEntry {
     return {
       id: record.id,
-      familyId: record.family_id,
-      guardianId: record.guardian_id,
+      familyId: record.familyId ?? undefined,
+      guardianId: record.guardianId ?? undefined,
       action: record.action,
-      entity: record.entity,
-      entityId: record.entity_id,
+      entity: record.entity ?? undefined,
+      entityId: record.entityId ?? undefined,
       details: record.details,
-      createdAt: record.created_at,
+      createdAt: record.createdAt,
     };
   }
 }

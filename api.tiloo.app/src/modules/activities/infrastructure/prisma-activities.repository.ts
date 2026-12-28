@@ -1,24 +1,31 @@
 import { Injectable } from '@nestjs/common';
-import { Pool } from 'pg';
-import { BaseRepository } from '../../../shared/infrastructure/database/base.repository.js';
+import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 import type { ActivityRepository, Activity, CreateActivityInput } from '../domain/interfaces.js';
 
 @Injectable()
-export class PrismaActivityRepository extends BaseRepository implements ActivityRepository {
-  constructor() {
-    super(new Pool({ connectionString: process.env.DATABASE_URL }), 'activity');
-  }
+export class PrismaActivityRepository implements ActivityRepository {
+  constructor(private readonly prisma: PrismaService) {}
 
   async findByChild(childId: string): Promise<Activity[]> {
-    return this.findMany({ where: { childId } });
+    const records = await this.prisma.activity.findMany({ where: { childId } });
+    return records.map((record) => this.mapToDomain(record));
   }
 
   async findByDevice(deviceId: string): Promise<Activity[]> {
-    return this.findMany({ where: { deviceId } });
+    const records = await this.prisma.activity.findMany({ where: { deviceId } });
+    return records.map((record) => this.mapToDomain(record));
   }
 
   async create(data: CreateActivityInput): Promise<Activity> {
-    const record = await this.create({ data } as any);
+    const record = await this.prisma.activity.create({
+      data: {
+        childId: data.childId,
+        deviceId: data.deviceId,
+        type: data.type,
+        occurredAt: data.occurredAt ?? new Date(),
+        payload: data.payload,
+      },
+    });
     return this.mapToDomain(record);
   }
 

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Pool } from 'pg';
+import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 import type {
   AdminRoleRepository,
   AdminRole,
@@ -8,67 +8,53 @@ import type {
 
 @Injectable()
 export class PrismaAdminRoleRepository implements AdminRoleRepository {
-  private readonly pool: Pool;
-
-  constructor() {
-    this.pool = new Pool({ connectionString: process.env.DATABASE_URL });
-  }
+  constructor(private readonly prisma: PrismaService) {}
 
   async findAll(): Promise<AdminRole[]> {
-    const result = await this.pool.query(
-      `SELECT * FROM admin_roles ORDER BY name`,
-    );
-    return result.rows.map((r: any) => this.mapToDomain(r));
+    const records = await this.prisma.adminRole.findMany({
+      orderBy: { name: 'asc' },
+    });
+    return records.map((r) => this.mapToDomain(r));
   }
 
   async findById(id: string): Promise<AdminRole | null> {
-    const result = await this.pool.query(
-      `SELECT * FROM admin_roles WHERE id = $1`,
-      [id],
-    );
-    if (result.rows.length === 0) return null;
-    return this.mapToDomain(result.rows[0]);
+    const record = await this.prisma.adminRole.findUnique({ where: { id } });
+    if (!record) return null;
+    return this.mapToDomain(record);
   }
 
   async findByName(name: string): Promise<AdminRole | null> {
-    const result = await this.pool.query(
-      `SELECT * FROM admin_roles WHERE name = $1`,
-      [name],
-    );
-    if (result.rows.length === 0) return null;
-    return this.mapToDomain(result.rows[0]);
+    const record = await this.prisma.adminRole.findUnique({ where: { name } });
+    if (!record) return null;
+    return this.mapToDomain(record);
   }
 
   async findByUserId(userId: string): Promise<AdminRole[]> {
-    const result = await this.pool.query(
-      `SELECT r.* FROM admin_roles r
-       JOIN user_admin_roles uar ON uar.role_id = r.id
-       WHERE uar.user_id = $1`,
-      [userId],
-    );
-    return result.rows.map((r: any) => this.mapToDomain(r));
+    const records = await this.prisma.userAdminRole.findMany({
+      where: { userId },
+      include: { role: true },
+    });
+    return records.map((r) => this.mapToDomain(r.role));
   }
 
   async create(data: CreateAdminRoleInput): Promise<AdminRole> {
-    const result = await this.pool.query(
-      `INSERT INTO admin_roles (name, description) VALUES ($1, $2) RETURNING *`,
-      [data.name, data.description],
-    );
-    return this.mapToDomain(result.rows[0]);
+    const record = await this.prisma.adminRole.create({
+      data: { name: data.name, description: data.description },
+    });
+    return this.mapToDomain(record);
   }
 
   async assignToUser(userId: string, roleId: string): Promise<void> {
-    await this.pool.query(
-      `INSERT INTO user_admin_roles (user_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-      [userId, roleId],
-    );
+    // NOTE: ON CONFLICT DO NOTHING equivalent — ignore if already assigned.
+    try {
+      await this.prisma.userAdminRole.create({ data: { userId, roleId } });
+    } catch {
+      // already assigned, no-op
+    }
   }
 
   async removeFromUser(userId: string, roleId: string): Promise<void> {
-    await this.pool.query(
-      `DELETE FROM user_admin_roles WHERE user_id = $1 AND role_id = $2`,
-      [userId, roleId],
-    );
+    await this.prisma.userAdminRole.deleteMany({ where: { userId, roleId } });
   }
 
   private mapToDomain(record: any): AdminRole {
@@ -76,7 +62,7 @@ export class PrismaAdminRoleRepository implements AdminRoleRepository {
       id: record.id,
       name: record.name,
       description: record.description,
-      createdAt: record.created_at,
+      createdAt: record.createdAt,
     };
   }
 }

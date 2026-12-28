@@ -3,6 +3,7 @@ import type { GuardianDto } from '~/types/api';
 import { authApi, setIdToken, getIdToken, ApiError } from '~/utils/api';
 import {
   getAuth,
+  createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signInWithPopup,
   GoogleAuthProvider,
@@ -93,7 +94,7 @@ export const useAuthStore = defineStore('auth', {
           } else if (err.status === 403 || err.code === 'ACCOUNT_LOCKED') {
             this.error = 'Trop de tentatives de connexion. Veuillez réessayer plus tard.';
           } else {
-            this.error = err.detail || 'Une erreur est survenue lors de la connexion.';
+            this.error = err.message || 'Une erreur est survenue lors de la connexion.';
           }
         } else if (err instanceof Error) {
           this.error = err.message || 'Une erreur est survenue lors de la connexion.';
@@ -141,7 +142,7 @@ export const useAuthStore = defineStore('auth', {
         return response;
       } catch (err) {
         if (err instanceof ApiError) {
-          this.error = err.detail || 'Une erreur est survenue lors de la connexion avec Google.';
+          this.error = err.message || 'Une erreur est survenue lors de la connexion avec Google.';
         } else if (err instanceof Error) {
           this.error = err.message || 'Une erreur est survenue lors de la connexion avec Google.';
         } else {
@@ -160,7 +161,7 @@ export const useAuthStore = defineStore('auth', {
       try {
         const firebaseApp = getFirebaseApp();
         const auth = getAuth(firebaseApp);
-        const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         const idToken = await userCredential.user.getIdToken();
 
         setIdToken(idToken);
@@ -189,7 +190,7 @@ export const useAuthStore = defineStore('auth', {
           if (err.status === 409) {
             this.error = 'Un compte avec cette adresse e-mail existe déjà.';
           } else {
-            this.error = err.detail || 'Une erreur est survenue lors de la création du compte.';
+            this.error = err.message || 'Une erreur est survenue lors de la création du compte.';
           }
         } else if (err instanceof Error) {
           this.error = err.message || 'Une erreur est survenue lors de la création du compte.';

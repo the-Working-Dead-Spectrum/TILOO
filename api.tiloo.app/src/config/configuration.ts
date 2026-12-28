@@ -6,7 +6,13 @@ export const configuration = registerAs('app', () => ({
   apiVersion: 'v1',
   baseUrl: process.env.API_BASE_URL ?? 'http://localhost:3000',
   jwt: {
-    secret: process.env.JWT_SECRET ?? 'change-me-in-production',
+    secret: (() => {
+      const secret = process.env.JWT_SECRET;
+      if (!secret) {
+        throw new Error('JWT_SECRET environment variable is required');
+      }
+      return secret;
+    })(),
     accessTokenTtl: process.env.JWT_ACCESS_TTL ?? '15m',
     refreshTokenTtl: process.env.JWT_REFRESH_TTL ?? '30d',
   },

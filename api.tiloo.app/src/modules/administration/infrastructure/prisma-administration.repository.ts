@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { Pool } from 'pg';
-import { BaseRepository } from '../../../shared/infrastructure/database/base.repository.js';
+import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
+import { sql } from '../../../shared/infrastructure/database/sql.js';
 import type {
   AdminRepository,
   Family,
@@ -13,39 +13,47 @@ import type {
 } from '../domain/interfaces.js';
 
 @Injectable()
-export class PrismaAdminRepository extends BaseRepository implements AdminRepository {
-  constructor() {
-    super(new Pool({ connectionString: process.env.DATABASE_URL }), 'family');
-  }
+export class PrismaAdminRepository implements AdminRepository {
+  constructor(private readonly prisma: PrismaService) {}
 
   async findAllFamilies(filters: AdminFamilyFilter): Promise<Family[]> {
-    const where: any = {};
+    const conditions: any[] = [];
     if (filters.search) {
-      where.email = { ilike: `%${filters.search}%` };
+      conditions.push(sql`email ILIKE ${'%' + filters.search + '%'}`);
     }
     if (filters.isSuspended !== undefined) {
-      where.is_suspended = filters.isSuspended;
+      conditions.push(sql`is_suspended = ${filters.isSuspended}`);
     }
-    const records = await this.findMany({
-      where,
-      orderBy: { created_at: 'desc' },
-      take: filters.limit ?? 50,
-      skip: filters.offset ?? 0,
-    });
-    return records.map((r: any) => this.mapToFamily(r));
+    const whereClause = conditions.length > 0 ? sql`WHERE ${sql.join(conditions, ' AND ')}` : sql``;
+    const limit = filters.limit ?? 50;
+    const offset = filters.offset ?? 0;
+
+    const result = await this.prisma.$queryRaw(sql`
+      SELECT id, email, is_suspended as "isSuspended", last_sync_at as "lastSyncAt",
+              created_at as "createdAt", updated_at as "updatedAt"
+       FROM family ${whereClause}
+       ORDER BY created_at DESC
+       LIMIT ${limit} OFFSET ${offset}
+    `);
+    return (result as any[]).map((r) => this.mapToFamily(r));
   }
 
   async findFamilyById(id: string): Promise<Family | null> {
-    const record = await this.findUnique({ where: { id } });
-    if (!record) return null;
-    return this.mapToFamily(record);
+    const result = await this.prisma.$queryRaw(sql`
+      SELECT id, email, is_suspended as "isSuspended", last_sync_at as "lastSyncAt",
+              created_at as "createdAt", updated_at as "updatedAt"
+       FROM family WHERE id = ${id}
+    `);
+    const rows = result as any[];
+    if (rows.length === 0) return null;
+    return this.mapToFamily(rows[0]);
   }
 
   async suspendFamily(familyId: string, motif: string): Promise<void> {
-    await this.update({
-      where: { id: familyId },
-      data: { is_suspended: true, suspension_motif: motif, suspended_at: new Date() },
-    });
+    await this.prisma.$queryRaw(sql`
+      UPDATE family SET is_suspended = true, suspension_motif = ${motif}, suspended_at = NOW()
+      WHERE id = ${familyId}
+    `);
     await this.logAudit({
       action: 'family.suspend',
       cible: `family:${familyId}`,
@@ -56,10 +64,10 @@ export class PrismaAdminRepository extends BaseRepository implements AdminReposi
   }
 
   async reactivateFamily(familyId: string, motif: string): Promise<void> {
-    await this.update({
-      where: { id: familyId },
-      data: { is_suspended: false, suspension_motif: null, reactivated_at: new Date() },
-    });
+    await this.prisma.$queryRaw(sql`
+      UPDATE family SET is_suspended = false, suspension_motif = NULL, reactivated_at = NOW()
+      WHERE id = ${familyId}
+    `);
     await this.logAudit({
       action: 'family.reactivate',
       cible: `family:${familyId}`,
@@ -70,15 +78,12 @@ export class PrismaAdminRepository extends BaseRepository implements AdminReposi
   }
 
   async findDevicesByFamily(familyId: string): Promise<Device[]> {
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-    const result = await pool.query(
-      `SELECT id, name, version, sync_status as "syncStatus", family_id as "familyId",
+    const result = await this.prisma.$queryRaw(sql`
+      SELECT id, name, version, sync_status as "syncStatus", family_id as "familyId",
               created_at as "createdAt", updated_at as "updatedAt"
-       FROM device WHERE family_id = $1 ORDER BY created_at DESC`,
-      [familyId],
-    );
-    await pool.end();
-    return result.rows.map((r: any) => ({
+       FROM device WHERE family_id = ${familyId} ORDER BY created_at DESC
+    `);
+    return (result as any[]).map((r) => ({
       id: r.id,
       name: r.name,
       version: r.version,
@@ -90,12 +95,9 @@ export class PrismaAdminRepository extends BaseRepository implements AdminReposi
   }
 
   async revokeDevice(deviceId: string, motif: string): Promise<void> {
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-    await pool.query(
-      `UPDATE device SET is_active = false, revoked_at = $1, revocation_motif = $2 WHERE id = $3`,
-      [new Date(), motif, deviceId],
-    );
-    await pool.end();
+    await this.prisma.$queryRaw(sql`
+      UPDATE device SET is_active = false, revoked_at = NOW(), revocation_motif = ${motif} WHERE id = ${deviceId}
+    `);
     await this.logAudit({
       action: 'device.revoke',
       cible: `device:${deviceId}`,
@@ -106,52 +108,37 @@ export class PrismaAdminRepository extends BaseRepository implements AdminReposi
   }
 
   async findAllAuditLogs(filters: AdminAuditFilter): Promise<AuditLogEntry[]> {
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-    const conditions: string[] = [];
-    const values: any[] = [];
-    let paramIndex = 1;
-
+    const conditions: any[] = [];
     if (filters.auteurId) {
-      conditions.push(`auteur_id = $${paramIndex++}`);
-      values.push(filters.auteurId);
+      conditions.push(sql`auteur_id = ${filters.auteurId}`);
     }
     if (filters.action) {
-      conditions.push(`action = $${paramIndex++}`);
-      values.push(filters.action);
+      conditions.push(sql`action = ${filters.action}`);
     }
     if (filters.cible) {
-      conditions.push(`cible ILIKE $${paramIndex++}`);
-      values.push(`%${filters.cible}%`);
+      conditions.push(sql`cible ILIKE ${'%' + filters.cible + '%'}`);
     }
     if (filters.startDate) {
-      conditions.push(`created_at >= $${paramIndex++}`);
-      values.push(filters.startDate);
+      conditions.push(sql`created_at >= ${filters.startDate}`);
     }
     if (filters.endDate) {
-      conditions.push(`created_at <= $${paramIndex++}`);
-      values.push(filters.endDate);
+      conditions.push(sql`created_at <= ${filters.endDate}`);
     }
-
-    const whereClause = conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : '';
+    const whereClause = conditions.length > 0 ? sql`WHERE ${sql.join(conditions, ' AND ')}` : sql``;
     const limit = filters.limit ?? 100;
     const offset = filters.offset ?? 0;
-    values.push(limit, offset);
 
-    const text = `
+    const result = await this.prisma.$queryRaw(sql`
       SELECT id, auteur_id as "auteurId", auteur_email as "auteurEmail", action, cible,
              motif, created_at as "date", ip
-      FROM audit_log${whereClause}
-      ORDER BY created_at DESC
-      LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
-    `;
-
-    const result = await pool.query(text, values);
-    await pool.end();
-    return result.rows.map((r: any) => this.mapToAuditLog(r));
+       FROM audit_log ${whereClause}
+       ORDER BY created_at DESC
+       LIMIT ${limit} OFFSET ${offset}
+    `);
+    return (result as any[]).map((r) => this.mapToAuditLog(r));
   }
 
   async countStats(filters: StatsFilter): Promise<StatsResult> {
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
     let query: string;
     let values: any[] = [];
 
@@ -172,14 +159,17 @@ export class PrismaAdminRepository extends BaseRepository implements AdminReposi
         query = `SELECT COUNT(*) as count FROM device WHERE is_active = false`;
         break;
       default:
-        await pool.end();
-        return { value: 0, masked: true, periodeCalcul: '', dateDerniereActualisation: new Date() };
+        return {
+          value: 0,
+          masked: true,
+          periodeCalcul: '',
+          dateDerniereActualisation: new Date(),
+        };
     }
 
-    const result = await pool.query(query, values);
-    const count = parseInt(result.rows[0].count, 10);
+    const result = await this.prisma.$queryRawUnsafe(query, ...values);
+    const count = parseInt((result as any[])[0].count, 10);
     const masked = count > 0 && count < (filters.minFamilies ?? 10);
-    await pool.end();
 
     return {
       value: masked ? 0 : count,
@@ -197,24 +187,21 @@ export class PrismaAdminRepository extends BaseRepository implements AdminReposi
     motif?: string;
     ip?: string;
   }): Promise<void> {
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-    await pool.query(
-      `INSERT INTO audit_log (auteur_id, auteur_email, action, cible, motif, ip, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, NOW())`,
-      [data.auteurId, data.auteurEmail, data.action, data.cible, data.motif ?? null, data.ip ?? null],
-    );
-    await pool.end();
+    await this.prisma.$queryRaw(sql`
+      INSERT INTO audit_log (auteur_id, auteur_email, action, cible, motif, ip, created_at)
+      VALUES (${data.auteurId}, ${data.auteurEmail}, ${data.action}, ${data.cible}, ${data.motif ?? null}, ${data.ip ?? null}, NOW())
+    `);
   }
 
   private mapToFamily(record: any): Family {
     return {
       id: record.id,
       emailMasked: this.maskEmail(record.email),
-      accountState: record.is_suspended ? 'suspended' : 'active',
+      accountState: record.isSuspended ? 'suspended' : 'active',
       devices: [],
-      lastSyncAt: record.last_sync_at,
-      createdAt: record.created_at,
-      updatedAt: record.updated_at,
+      lastSyncAt: record.lastSyncAt,
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
     };
   }
 

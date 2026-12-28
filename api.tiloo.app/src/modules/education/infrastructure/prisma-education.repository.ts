@@ -1,133 +1,135 @@
 import { Injectable } from '@nestjs/common';
-import { Pool } from 'pg';
-import type { ContentRepository, Content, ContentFilter, CreateContentInput, UpdateContentInput } from '../domain/interfaces.js';
-import type { ContentProgressRepository, ContentProgress, CreateContentProgressInput, UpdateContentProgressInput } from '../domain/interfaces.js';
+import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
+import type {
+  ContentRepository,
+  Content,
+  ContentFilter,
+  CreateContentInput,
+  UpdateContentInput,
+  ContentProgressRepository,
+  ContentProgress,
+  CreateContentProgressInput,
+  UpdateContentProgressInput,
+} from '../domain/interfaces.js';
 
 @Injectable()
 export class PrismaContentRepository implements ContentRepository {
-  private readonly pool: Pool;
-
-  constructor() {
-    this.pool = new Pool({ connectionString: process.env.DATABASE_URL });
-  }
+  constructor(private readonly prisma: PrismaService) {}
 
   async findAll(filters: ContentFilter): Promise<Content[]> {
-    const conditions: string[] = ['is_active = true'];
-    const values: any[] = [];
-    let paramIndex = 1;
-    
-    if (filters.ageBand) {
-      conditions.push(`age_band = $${paramIndex++}`);
-      values.push(filters.ageBand);
-    }
-    if (filters.category) {
-      conditions.push(`category = $${paramIndex++}`);
-      values.push(filters.category);
-    }
-    if (filters.lang) {
-      conditions.push(`language = $${paramIndex++}`);
-      values.push(filters.lang);
-    }
-    
-    const whereClause = conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : '';
-    const result = await this.pool.query(`SELECT * FROM content${whereClause}`, values);
-    return result.rows.map((r: any) => this.mapToDomain(r));
+    const where: Record<string, any> = { isActive: true };
+    if (filters.ageBand) where.ageBand = filters.ageBand;
+    if (filters.category) where.category = filters.category;
+    if (filters.lang) where.language = filters.lang;
+
+    const records = await this.prisma.content.findMany({ where });
+    return records.map((record) => this.mapToDomain(record));
   }
 
   async findById(id: string): Promise<Content | null> {
-    const result = await this.pool.query('SELECT * FROM content WHERE id = $1', [id]);
-    if (result.rows.length === 0) return null;
-    return this.mapToDomain(result.rows[0]);
+    const record = await this.prisma.content.findUnique({ where: { id } });
+    if (!record) return null;
+    return this.mapToDomain(record);
   }
 
   async create(data: CreateContentInput): Promise<Content> {
-    const fields = Object.keys(data).join(', ');
-    const placeholders = Object.keys(data)
-      .map((_, i) => `$${i + 1}`)
-      .join(', ');
-    const values = Object.values(data);
-    const query = `INSERT INTO content (${fields}) VALUES (${placeholders}) RETURNING *`;
-    const result = await this.pool.query(query, values);
-    return this.mapToDomain(result.rows[0]);
+    const record = await this.prisma.content.create({
+      data: {
+        title: data.title,
+        description: data.description ?? null,
+        category: data.category,
+        ageBand: data.ageBand,
+        language: data.language,
+        url: data.url,
+        rightsProof: data.rightsProof ?? null,
+      },
+    });
+    return this.mapToDomain(record);
   }
 
   async update(id: string, data: UpdateContentInput): Promise<Content> {
-    const setClause = Object.keys(data)
-      .map((key, i) => `${key} = $${i + 1}`)
-      .join(', ');
-    const values = [...Object.values(data), id];
-    const query = `UPDATE content SET ${setClause} WHERE id = $${values.length} RETURNING *`;
-    const result = await this.pool.query(query, values);
-    return this.mapToDomain(result.rows[0]);
+    const record = await this.prisma.content.update({
+      where: { id },
+      data: {
+        title: data.title ?? undefined,
+        description: data.description ?? undefined,
+        category: data.category ?? undefined,
+        ageBand: data.ageBand ?? undefined,
+        language: data.language ?? undefined,
+        url: data.url ?? undefined,
+        rightsProof: data.rightsProof ?? undefined,
+        isActive: data.isActive ?? undefined,
+      },
+    });
+    return this.mapToDomain(record);
   }
 
   async delete(id: string): Promise<void> {
-    await this.pool.query('DELETE FROM content WHERE id = $1', [id]);
+    await this.prisma.content.delete({ where: { id } });
   }
 
   private mapToDomain(record: any): Content {
     return {
       id: record.id,
       title: record.title,
-      description: record.description,
+      description: record.description ?? undefined,
       category: record.category,
-      ageBand: record.age_band,
+      ageBand: record.ageBand,
       language: record.language,
       url: record.url,
-      rightsProof: record.rights_proof,
-      isActive: record.is_active,
-      createdAt: record.created_at,
-      updatedAt: record.updated_at,
+      rightsProof: record.rightsProof ?? undefined,
+      isActive: record.isActive,
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
     };
   }
 }
 
 @Injectable()
 export class PrismaContentProgressRepository implements ContentProgressRepository {
-  private readonly pool: Pool;
+  constructor(private readonly prisma: PrismaService) {}
 
-  constructor() {
-    this.pool = new Pool({ connectionString: process.env.DATABASE_URL });
-  }
-
-  async findByChildAndContent(childId: string, contentId: string): Promise<ContentProgress | null> {
-    const result = await this.pool.query(
-      'SELECT * FROM content_progress WHERE child_id = $1 AND content_id = $2',
-      [childId, contentId]
-    );
-    if (result.rows.length === 0) return null;
-    return this.mapToDomain(result.rows[0]);
+  async findByChildAndContent(
+    childId: string,
+    contentId: string
+  ): Promise<ContentProgress | null> {
+    const record = await this.prisma.contentProgress.findFirst({
+      where: { childId, contentId },
+    });
+    if (!record) return null;
+    return this.mapToDomain(record);
   }
 
   async create(data: CreateContentProgressInput): Promise<ContentProgress> {
-    const fields = Object.keys(data).join(', ');
-    const placeholders = Object.keys(data)
-      .map((_, i) => `$${i + 1}`)
-      .join(', ');
-    const values = Object.values(data);
-    const query = `INSERT INTO content_progress (${fields}) VALUES (${placeholders}) RETURNING *`;
-    const result = await this.pool.query(query, values);
-    return this.mapToDomain(result.rows[0]);
+    const record = await this.prisma.contentProgress.create({
+      data: {
+        childId: data.childId,
+        contentId: data.contentId,
+        progress: data.progress,
+      },
+    });
+    return this.mapToDomain(record);
   }
 
   async update(id: string, data: UpdateContentProgressInput): Promise<ContentProgress> {
-    const setClause = Object.keys(data)
-      .map((key, i) => `${key} = $${i + 1}`)
-      .join(', ');
-    const values = [...Object.values(data), id];
-    const query = `UPDATE content_progress SET ${setClause} WHERE id = $${values.length} RETURNING *`;
-    const result = await this.pool.query(query, values);
-    return this.mapToDomain(result.rows[0]);
+    const record = await this.prisma.contentProgress.update({
+      where: { id },
+      data: {
+        progress: data.progress,
+        completedAt: data.completedAt ?? null,
+      },
+    });
+    return this.mapToDomain(record);
   }
 
   private mapToDomain(record: any): ContentProgress {
     return {
       id: record.id,
-      childId: record.child_id,
-      contentId: record.content_id,
+      childId: record.childId,
+      contentId: record.contentId,
       progress: record.progress,
-      completedAt: record.completed_at,
-      createdAt: record.created_at,
+      completedAt: record.completedAt ?? undefined,
+      createdAt: record.createdAt,
     };
   }
 }
