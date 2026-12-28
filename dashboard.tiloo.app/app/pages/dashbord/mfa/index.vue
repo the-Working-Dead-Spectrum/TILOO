@@ -68,6 +68,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
+import { authApi } from '~/utils/api';
 
 const authStore = useAuthStore();
 
@@ -81,24 +82,16 @@ const loading = ref(true);
 
 onMounted(async () => {
   try {
-    const { $fetch } = useNuxtApp();
-    const idToken = (window as any).localStorage?.getItem('id_token');
-    
-    // Check if MFA is enabled
-    const userRes = await $fetch('/api/v1/auth/sync', {
-      method: 'POST',
-      body: { firebaseUid: 'temp', email: 'temp' },
-      headers: { Authorization: `Bearer ${idToken}` },
+    // Check if MFA is enabled using existing guardian data
+    const userRes = await authApi.sync({
+      firebaseUid: authStore.guardianId ?? '',
+      email: authStore.guardianEmail ?? '',
     });
     mfaEnabled.value = userRes.user?.mfaEnabled === true;
-    
+
     if (!mfaEnabled.value) {
       // Generate MFA setup
-      const setupRes = await $fetch('/api/v1/admin/mfa/setup', {
-        method: 'POST',
-        body: { email: authStore.guardianEmail },
-        headers: { Authorization: `Bearer ${idToken}` },
-      });
+      const setupRes = await authApi.mfaSetup({ email: authStore.guardianEmail ?? '' });
       qrCodeUrl.value = setupRes.qrCodeUrl;
       secret.value = setupRes.secret;
     }
@@ -113,12 +106,10 @@ async function handleVerify() {
   verifying.value = true;
   verifyError.value = null;
   try {
-    const { $fetch } = useNuxtApp();
-    const idToken = (window as any).localStorage?.getItem('id_token');
-    await $fetch('/api/v1/admin/mfa/enable', {
-      method: 'POST',
-      body: { userId: 'current', secret: secret.value, token: verificationToken.value },
-      headers: { Authorization: `Bearer ${idToken}` },
+    await authApi.mfaEnable({
+      userId: authStore.guardianId ?? 'current',
+      secret: secret.value,
+      token: verificationToken.value,
     });
     mfaEnabled.value = true;
     verificationToken.value = '';

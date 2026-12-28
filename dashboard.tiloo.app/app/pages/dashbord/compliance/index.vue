@@ -58,7 +58,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { useAuthStore } from '~/stores/auth';
+import { dashboardApi } from '~/utils/api';
 
 const authStore = useAuthStore();
 const requests = ref([]);
@@ -67,11 +67,7 @@ const loading = ref(false);
 onMounted(async () => {
   loading.value = true;
   try {
-    const { $fetch } = useNuxtApp();
-    const idToken = (window as any).localStorage?.getItem('id_token');
-    requests.value = await $fetch('/api/v1/admin/compliance/requests', {
-      headers: { Authorization: `Bearer ${idToken}` },
-    });
+    requests.value = await dashboardApi.getComplianceRequests();
   } catch (e) {
     console.error(e);
   } finally {

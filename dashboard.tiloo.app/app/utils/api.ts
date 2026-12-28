@@ -105,6 +105,35 @@ export const dashboardApi = {
   getRestoreTests: () => apiRequest<RestoreTestDto[]>('/admin/operations/restore-tests'),
   getDeviceVersions: () => apiRequest<DeviceVersionDto[]>('/admin/operations/versions'),
   getCompatibleDevices: () => apiRequest<CompatibleDeviceDto[]>('/admin/operations/compatible-devices'),
+
+  // Audit
+  getAuditLogs: () => apiRequest<{ id: string; action: string; auteurEmail: string; cible: string; createdAt: string; ip?: string }[]>('/admin/audit'),
+
+  // Conformité
+  getComplianceRequests: () => apiRequest<{ id: string; type: string; requesterEmail: string; status: string; identityVerified: boolean; createdAt: string }[]>('/admin/compliance/requests'),
+
+  // Éducation
+  getEducationContents: () => apiRequest<any[]>('/admin/education'),
+  createEducationContent: (dto: any) => apiRequest<any>('/admin/education', { method: 'POST', body: JSON.stringify(dto) }),
+  publishEducationContent: (contentId: string) => apiRequest<any>(`/admin/education/${encodeURIComponent(contentId)}/publish`, { method: 'POST', body: JSON.stringify({ rightsProof: '' }) }),
+  withdrawEducationContent: (contentId: string) => apiRequest<any>(`/admin/education/${encodeURIComponent(contentId)}/withdraw`, { method: 'POST' }),
+
+  // Familles
+  searchFamilies: (search: string) => apiRequest<any[]>('/admin/families/search', { method: 'GET', params: { search } }),
+  suspendFamily: (familyId: string) => apiRequest<any>(`/admin/families/${encodeURIComponent(familyId)}/suspend`, { method: 'PATCH', body: JSON.stringify({ motif: 'Suspension administrateur' }) }),
+  reactivateFamily: (familyId: string) => apiRequest<any>(`/admin/families/${encodeURIComponent(familyId)}/reactivate`, { method: 'PATCH', body: JSON.stringify({ motif: 'Réactivation administrateur' }) }),
+
+  // Sites
+  getSites: () => apiRequest<any[]>('/admin/sites'),
+
+  // Support
+  getSupportTickets: () => apiRequest<any[]>('/admin/support/tickets'),
+
+  // Équipe
+  getTeamMembers: () => apiRequest<any[]>('/admin/team'),
+  inviteTeamMember: (dto: { email: string; roles: string[] }) => apiRequest<any>('/admin/team/invitations', { method: 'POST', body: JSON.stringify(dto) }),
+  deactivateTeamMember: (memberId: string) => apiRequest<any>(`/admin/team/${encodeURIComponent(memberId)}/deactivate`, { method: 'PATCH' }),
+  reactivateTeamMember: (memberId: string) => apiRequest<any>(`/admin/team/${encodeURIComponent(memberId)}/reactivate`, { method: 'PATCH' }),
 };
 
 export const authApi = {
@@ -146,6 +175,10 @@ export const authApi = {
 
   // Déconnexion (révoquer les sessions)
   logout: () => apiRequest<void>('/auth/logout', { method: 'POST' }),
+
+  // MFA
+  mfaSetup: (dto: { email: string }) => apiRequest<{ qrCodeUrl: string; secret: string }>('/admin/mfa/setup', { method: 'POST', body: JSON.stringify(dto) }),
+  mfaEnable: (dto: { userId: string; secret: string; token: string }) => apiRequest<any>('/admin/mfa/enable', { method: 'POST', body: JSON.stringify(dto) }),
 
   // Enregistrer un token FCM
   registerPushToken: (dto: {

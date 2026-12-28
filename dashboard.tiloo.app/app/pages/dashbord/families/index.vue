@@ -99,6 +99,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
 import FamilyCard from '~/components/dashboard/FamilyCard.vue';
+import { dashboardApi } from '~/utils/api';
 
 definePageMeta({ middleware: [] });
 
@@ -132,16 +133,7 @@ async function searchFamilies() {
   loading.value = true;
   error.value = null;
   try {
-    const { $fetch } = useNuxtApp();
-    const idToken = (window as any).localStorage?.getItem('id_token');
-    const res = await $fetch('/api/v1/admin/families/search', {
-      method: 'GET',
-      params: { search: searchQuery.value },
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-      },
-    });
-    families.value = res;
+    families.value = await dashboardApi.searchFamilies(searchQuery.value);
   } catch (err: any) {
     error.value = err?.message || 'Erreur lors de la recherche';
   } finally {
@@ -151,15 +143,7 @@ async function searchFamilies() {
 
 async function handleSuspend(familyId: string) {
   try {
-    const { $fetch } = useNuxtApp();
-    const idToken = (window as any).localStorage?.getItem('id_token');
-    await $fetch(`/api/v1/admin/families/${familyId}/suspend`, {
-      method: 'PATCH',
-      body: { motif: 'Suspension administrateur' },
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-      },
-    });
+    await dashboardApi.suspendFamily(familyId);
     await searchFamilies();
   } catch (err: any) {
     error.value = err?.message || 'Erreur lors de la suspension';
@@ -168,15 +152,7 @@ async function handleSuspend(familyId: string) {
 
 async function handleReactivate(familyId: string) {
   try {
-    const { $fetch } = useNuxtApp();
-    const idToken = (window as any).localStorage?.getItem('id_token');
-    await $fetch(`/api/v1/admin/families/${familyId}/reactivate`, {
-      method: 'PATCH',
-      body: { motif: 'Réactivation administrateur' },
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-      },
-    });
+    await dashboardApi.reactivateFamily(familyId);
     await searchFamilies();
   } catch (err: any) {
     error.value = err?.message || 'Erreur lors de la réactivation';

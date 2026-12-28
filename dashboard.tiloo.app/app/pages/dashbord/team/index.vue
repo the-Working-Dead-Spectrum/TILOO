@@ -201,12 +201,11 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
-import { useDashboardStore } from '~/stores/dashboard';
+import { dashboardApi } from '~/utils/api';
 
 definePageMeta({ middleware: [] });
 
 const authStore = useAuthStore();
-const dashboardStore = useDashboardStore();
 
 const members = ref<any[]>([]);
 const teamLoading = ref(false);
@@ -249,17 +248,7 @@ async function loadMembers() {
   teamLoading.value = true;
   teamError.value = null;
   try {
-    // Call API to list team members
-    const { $fetch } = useNuxtApp();
-    const idToken = useRuntimeConfig().public.apiBase
-      ? (window as any).localStorage?.getItem('id_token')
-      : null;
-    const res = await $fetch('/api/v1/admin/team', {
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-      },
-    });
-    members.value = res;
+    members.value = await dashboardApi.getTeamMembers();
   } catch (err: any) {
     teamError.value = err?.message || 'Erreur lors du chargement de l\'équipe';
   } finally {
@@ -270,15 +259,7 @@ async function loadMembers() {
 async function handleInvite() {
   inviteLoading.value = true;
   try {
-    const { $fetch } = useNuxtApp();
-    const idToken = (window as any).localStorage?.getItem('id_token');
-    await $fetch('/api/v1/admin/team/invitations', {
-      method: 'POST',
-      body: inviteForm.value,
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-      },
-    });
+    await dashboardApi.inviteTeamMember(inviteForm.value);
     showInviteDialog.value = false;
     inviteForm.value = { email: '', roles: [] };
     await loadMembers();
@@ -291,14 +272,11 @@ async function handleInvite() {
 
 async function toggleMember(member: any) {
   try {
-    const { $fetch } = useNuxtApp();
-    const idToken = (window as any).localStorage?.getItem('id_token');
-    await $fetch(`/api/v1/admin/team/${member.id}/${member.isActive ? 'deactivate' : 'reactivate'}`, {
-      method: 'PATCH',
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-      },
-    });
+    if (member.isActive) {
+      await dashboardApi.deactivateTeamMember(member.id);
+    } else {
+      await dashboardApi.reactivateTeamMember(member.id);
+    }
     await loadMembers();
   } catch (err: any) {
     teamError.value = err?.message || 'Erreur lors de la modification';

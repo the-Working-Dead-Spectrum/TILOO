@@ -170,6 +170,7 @@
 import { ref, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
 import ContentCard from '~/components/dashboard/ContentCard.vue';
+import { dashboardApi } from '~/utils/api';
 
 definePageMeta({ middleware: [] });
 
@@ -211,14 +212,7 @@ async function loadContents() {
   loading.value = true;
   error.value = null;
   try {
-    const { $fetch } = useNuxtApp();
-    const idToken = (window as any).localStorage?.getItem('id_token');
-    const res = await $fetch('/api/v1/admin/education', {
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-      },
-    });
-    contents.value = res;
+    contents.value = await dashboardApi.getEducationContents();
   } catch (err: any) {
     error.value = err?.message || 'Erreur lors du chargement';
   } finally {
@@ -229,15 +223,7 @@ async function loadContents() {
 async function handleCreate() {
   createLoading.value = true;
   try {
-    const { $fetch } = useNuxtApp();
-    const idToken = (window as any).localStorage?.getItem('id_token');
-    await $fetch('/api/v1/admin/education', {
-      method: 'POST',
-      body: form.value,
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-      },
-    });
+    await dashboardApi.createEducationContent(form.value);
     showCreateDialog.value = false;
     form.value = { title: '', category: '', ageBand: '', language: '', url: '', rightsProof: '' };
     await loadContents();
@@ -250,15 +236,7 @@ async function handleCreate() {
 
 async function handlePublish(contentId: string) {
   try {
-    const { $fetch } = useNuxtApp();
-    const idToken = (window as any).localStorage?.getItem('id_token');
-    await $fetch(`/api/v1/admin/education/${contentId}/publish`, {
-      method: 'POST',
-      body: { rightsProof: '' },
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-      },
-    });
+    await dashboardApi.publishEducationContent(contentId);
     await loadContents();
   } catch (err: any) {
     error.value = err?.message || 'Erreur lors de la publication';
@@ -267,14 +245,7 @@ async function handlePublish(contentId: string) {
 
 async function handleWithdraw(contentId: string) {
   try {
-    const { $fetch } = useNuxtApp();
-    const idToken = (window as any).localStorage?.getItem('id_token');
-    await $fetch(`/api/v1/admin/education/${contentId}/withdraw`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-      },
-    });
+    await dashboardApi.withdrawEducationContent(contentId);
     await loadContents();
   } catch (err: any) {
     error.value = err?.message || 'Erreur lors du retrait';
