@@ -53,6 +53,7 @@ export const useAuthStore = defineStore('auth', {
       this.isAuthenticated = false;
       this.error = null;
       setIdToken(null);
+      localStorage.removeItem('id_token');
     },
 
     async login(email: string, password: string) {
@@ -63,6 +64,11 @@ export const useAuthStore = defineStore('auth', {
         const firebaseApp = getFirebaseApp();
         const auth = getAuth(firebaseApp);
         const userCredential = await signInWithEmailAndPassword(auth, email, password);
+
+        // Obtenir le Firebase ID Token et le persister pour les appels API authentifiés
+        const idToken = await userCredential.user.getIdToken();
+        setIdToken(idToken);
+        localStorage.setItem('id_token', idToken);
 
         // Sync Firebase user with TILOO account (no auth token needed -
         // sync endpoint only needs firebaseUid and email)
@@ -111,6 +117,11 @@ export const useAuthStore = defineStore('auth', {
         const auth = getAuth(firebaseApp);
         const provider = new GoogleAuthProvider();
         const userCredential = await signInWithPopup(auth, provider);
+
+        // Obtenir le Firebase ID Token et le persister pour les appels API authentifiés
+        const idToken = await userCredential.user.getIdToken();
+        setIdToken(idToken);
+        localStorage.setItem('id_token', idToken);
 
         // Sync Firebase user with TILOO account (no auth token needed -
         // sync endpoint only needs firebaseUid and email)
@@ -175,6 +186,8 @@ export const useAuthStore = defineStore('auth', {
         const idToken = await user.getIdToken(true);
 
         setIdToken(idToken);
+        localStorage.setItem('id_token', idToken);
+
         this.setTokens({
           accessToken: idToken,
           refreshToken: idToken,

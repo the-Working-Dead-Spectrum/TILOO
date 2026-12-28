@@ -55,6 +55,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
+import { dashboardApi } from '~/utils/api';
 
 const authStore = useAuthStore();
 const tickets = ref([]);
@@ -63,11 +64,7 @@ const loading = ref(false);
 onMounted(async () => {
   loading.value = true;
   try {
-    const { $fetch } = useNuxtApp();
-    const idToken = (window as any).localStorage?.getItem('id_token');
-    tickets.value = await $fetch('/api/v1/admin/support/tickets', {
-      headers: { Authorization: `Bearer ${idToken}` },
-    });
+    tickets.value = await dashboardApi.getSupportTickets();
   } catch (e) {
     console.error(e);
   } finally {

@@ -99,14 +99,16 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
 import FamilyCard from '~/components/dashboard/FamilyCard.vue';
+import { dashboardApi } from '~/utils/api';
+import type { FamilyDto } from '~/types/api';
 
 definePageMeta({ middleware: [] });
 
 const authStore = useAuthStore();
 
 const searchQuery = ref('');
-const families = ref<any[]>([]);
-const selectedFamily = ref<any>(null);
+const families = ref<FamilyDto[]>([]);
+const selectedFamily = ref<FamilyDto | null>(null);
 const loading = ref(false);
 const error = ref<string | null>(null);
 
@@ -132,18 +134,9 @@ async function searchFamilies() {
   loading.value = true;
   error.value = null;
   try {
-    const { $fetch } = useNuxtApp();
-    const idToken = (window as any).localStorage?.getItem('id_token');
-    const res = await $fetch('/api/v1/admin/families/search', {
-      method: 'GET',
-      params: { search: searchQuery.value },
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-      },
-    });
-    families.value = res;
-  } catch (err: any) {
-    error.value = err?.message || 'Erreur lors de la recherche';
+    families.value = await dashboardApi.searchFamilies(searchQuery.value);
+  } catch (err: Error) {
+    error.value = err.message || 'Erreur lors de la recherche';
   } finally {
     loading.value = false;
   }
@@ -151,35 +144,19 @@ async function searchFamilies() {
 
 async function handleSuspend(familyId: string) {
   try {
-    const { $fetch } = useNuxtApp();
-    const idToken = (window as any).localStorage?.getItem('id_token');
-    await $fetch(`/api/v1/admin/families/${familyId}/suspend`, {
-      method: 'PATCH',
-      body: { motif: 'Suspension administrateur' },
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-      },
-    });
+    await dashboardApi.suspendFamily(familyId);
     await searchFamilies();
-  } catch (err: any) {
-    error.value = err?.message || 'Erreur lors de la suspension';
+  } catch (err: Error) {
+    error.value = err.message || 'Erreur lors de la suspension';
   }
 }
 
 async function handleReactivate(familyId: string) {
   try {
-    const { $fetch } = useNuxtApp();
-    const idToken = (window as any).localStorage?.getItem('id_token');
-    await $fetch(`/api/v1/admin/families/${familyId}/reactivate`, {
-      method: 'PATCH',
-      body: { motif: 'Réactivation administrateur' },
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-      },
-    });
+    await dashboardApi.reactivateFamily(familyId);
     await searchFamilies();
-  } catch (err: any) {
-    error.value = err?.message || 'Erreur lors de la réactivation';
+  } catch (err: Error) {
+    error.value = err.message || 'Erreur lors de la réactivation';
   }
 }
 </script>

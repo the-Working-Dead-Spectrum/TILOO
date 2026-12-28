@@ -3,6 +3,18 @@ import { useAuthStore } from '~/stores/auth';
 import { computed } from 'vue';
 import { useRoute } from '#app';
 
+interface SidebarItem {
+  label: string;
+  icon: string;
+  to: string;
+  permission: string;
+}
+
+interface SidebarGroup {
+  group: string;
+  items: SidebarItem[];
+}
+
 const authStore = useAuthStore();
 const route = useRoute();
 
@@ -12,13 +24,13 @@ const sidebarItems = computed(() => [
     items: [
       { label: 'Tableau de bord', icon: 'dashboard', to: '/dashbord/decision', permission: 'dashboard:read' },
     ],
-  },
+  } as SidebarGroup,
   {
     group: 'Opérations',
     items: [
       { label: 'Supervision', icon: 'monitoring', to: '/dashbord/operations', permission: 'operations:health:read' },
     ],
-  },
+  } as SidebarGroup,
   {
     group: 'Administration',
     items: [
@@ -31,8 +43,8 @@ const sidebarItems = computed(() => [
       { label: 'Audit et sécurité', icon: 'history', to: '/dashbord/audit', permission: 'audit:read' },
       { label: 'MFA', icon: 'security', to: '/dashbord/mfa', permission: 'mfa:configure' },
     ],
-  },
-]);
+  } as SidebarGroup,
+] as SidebarGroup[]);
 
 const hasPermission = (permission?: string): boolean => {
   if (!permission) return true;
@@ -71,7 +83,7 @@ const isActive = (to: string): boolean => {
       <nav class="flex-1 overflow-y-auto py-gutter-sm">
         <template v-for="group of sidebarItems">
           <div
-            v-if="group.items && group.items.some((item: any) => item && hasPermission(item.permission))"
+            v-if="group.items.some((item) => item && hasPermission(item.permission))"
             class="px-gutter-sm mb-gutter-sm"
           >
             <h3 class="px-gutter-md py-gutter-xs font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
