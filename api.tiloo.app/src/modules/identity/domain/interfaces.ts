@@ -36,6 +36,7 @@ export interface CreateUserInput {
 }
 
 export interface UpdateUserInput {
+  firebaseUid?: string;
   email?: string;
   emailVerified?: boolean;
   phoneNumber?: string;

@@ -32,15 +32,15 @@ export class CommandsController {
   @ApiOperation({ summary: 'List commands' })
   @ApiResponse({ status: 200, type: [CommandDto] })
   async list(@Request() req: AuthenticatedRequest): Promise<CommandDto[]> {
-    const commands = await this.commandsService.listByDevice(req.user!.familyId);
+    const commands = await this.commandsService.listByFamily(req.user!.familyId);
     return commands.map((c) => this.toDto(c));
   }
 
   @Get(':commandId')
   @ApiOperation({ summary: 'Get command by ID' })
   @ApiResponse({ status: 200, type: CommandDto })
-  async getById(@Param('commandId') commandId: string): Promise<CommandDto> {
-    const command = await this.commandsService.getById(commandId);
+  async getById(@Param('commandId') commandId: string, @Request() req: AuthenticatedRequest): Promise<CommandDto> {
+    const command = await this.commandsService.getById(commandId, req.user!.familyId);
     return this.toDto(command);
   }
 
@@ -48,6 +48,7 @@ export class CommandsController {
   @ApiOperation({ summary: 'Create command' })
   @ApiResponse({ status: 201, type: CommandDto })
   async create(
+    @Request() req: AuthenticatedRequest,
     @Body(new ValidationPipe()) dto: CreateCommandDto,
   ): Promise<CommandDto> {
     const command = await this.commandsService.create({
@@ -55,6 +56,7 @@ export class CommandsController {
       type: dto.type as CommandType,
       expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : undefined,
       policyVersion: dto.policyVersion,
+      familyId: req.user!.familyId,
     });
     return this.toDto(command);
   }
@@ -64,6 +66,7 @@ export class CommandsController {
   @ApiResponse({ status: 200, type: CommandDto })
   async update(
     @Param('commandId') commandId: string,
+    @Request() req: AuthenticatedRequest,
     @Body(new ValidationPipe()) dto: UpdateCommandDto,
   ): Promise<CommandDto> {
     const command = await this.commandsService.update(commandId, {
@@ -72,7 +75,7 @@ export class CommandsController {
       result: dto.result,
       expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : undefined,
       policyVersion: dto.policyVersion,
-    });
+    }, req.user!.familyId);
     return this.toDto(command);
   }
 
@@ -81,9 +84,10 @@ export class CommandsController {
   @ApiResponse({ status: 201, type: CommandAckDto })
   async acknowledge(
     @Param('commandId') commandId: string,
+    @Request() req: AuthenticatedRequest,
     @Body(new ValidationPipe()) dto: CreateCommandAckDto,
   ): Promise<CommandAckDto> {
-    const ack = await this.commandsService.acknowledge(commandId, dto.deviceId);
+    const ack = await this.commandsService.acknowledge(commandId, dto.deviceId, req.user!.familyId);
     return this.toAckDto(ack);
   }
 

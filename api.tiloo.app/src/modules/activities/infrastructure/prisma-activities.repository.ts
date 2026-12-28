@@ -6,17 +6,34 @@ import type { ActivityRepository, Activity, CreateActivityInput } from '../domai
 export class PrismaActivityRepository implements ActivityRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findByChild(childId: string): Promise<Activity[]> {
-    const records = await this.prisma.activity.findMany({ where: { childId } });
+  async findByChild(childId: string, familyId?: string): Promise<Activity[]> {
+    const where: any = { childId };
+    if (familyId) {
+      where.child = { familyId };
+    }
+    const records = await this.prisma.activity.findMany({ where });
     return records.map((record) => this.mapToDomain(record));
   }
 
-  async findByDevice(deviceId: string): Promise<Activity[]> {
-    const records = await this.prisma.activity.findMany({ where: { deviceId } });
+  async findByDevice(deviceId: string, familyId?: string): Promise<Activity[]> {
+    const where: any = { deviceId };
+    if (familyId) {
+      where.device = { familyId };
+    }
+    const records = await this.prisma.activity.findMany({ where });
     return records.map((record) => this.mapToDomain(record));
   }
 
-  async create(data: CreateActivityInput): Promise<Activity> {
+  async create(data: CreateActivityInput & { familyId?: string }): Promise<Activity> {
+    // Verify the child belongs to the family before creating an activity
+    if (data.familyId) {
+      const child = await this.prisma.child.findUnique({
+        where: { id: data.childId, familyId: data.familyId },
+      });
+      if (!child) {
+        throw new Error('Child not found or does not belong to this family');
+      }
+    }
     const record = await this.prisma.activity.create({
       data: {
         childId: data.childId,

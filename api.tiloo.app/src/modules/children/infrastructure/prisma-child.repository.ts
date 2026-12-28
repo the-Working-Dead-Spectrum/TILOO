@@ -11,8 +11,10 @@ import type {
 export class PrismaChildRepository implements ChildRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findById(id: string): Promise<Child | null> {
-    const record = await this.prisma.child.findUnique({ where: { id } });
+  async findById(id: string, familyId?: string): Promise<Child | null> {
+    const where: any = { id };
+    if (familyId) where.familyId = familyId;
+    const record = await this.prisma.child.findUnique({ where });
     if (!record) return null;
     return this.mapToDomain(record);
   }
@@ -35,9 +37,11 @@ export class PrismaChildRepository implements ChildRepository {
     return this.mapToDomain(record);
   }
 
-  async update(args: { where: { id: string }; data: UpdateChildInput }): Promise<Child> {
+  async update(args: { where: { id: string }; data: UpdateChildInput }, familyId?: string): Promise<Child> {
+    const where: any = { id: args.where.id };
+    if (familyId) where.familyId = familyId;
     const record = await this.prisma.child.update({
-      where: { id: args.where.id },
+      where,
       data: {
         pseudonym: args.data.pseudonym ?? undefined,
         avatar: args.data.avatar ?? undefined,
@@ -49,8 +53,10 @@ export class PrismaChildRepository implements ChildRepository {
     return this.mapToDomain(record);
   }
 
-  async delete(id: string): Promise<void> {
-    await this.prisma.child.delete({ where: { id } });
+  async delete(id: string, familyId?: string): Promise<void> {
+    const where: any = { id };
+    if (familyId) where.familyId = familyId;
+    await this.prisma.child.delete({ where });
   }
 
   private mapToDomain(record: any): Child {

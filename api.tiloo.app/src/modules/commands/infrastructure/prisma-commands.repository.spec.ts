@@ -15,9 +15,14 @@ const mockPrismaCommandAck = {
   create: vi.fn(),
 };
 
+const mockPrismaDevice = {
+  findUnique: vi.fn(),
+};
+
 const mockPrismaService = {
   command: mockPrismaCommand,
   commandAck: mockPrismaCommandAck,
+  device: mockPrismaDevice,
   $connect: vi.fn(),
   $disconnect: vi.fn(),
 } as unknown as PrismaService;
@@ -88,6 +93,7 @@ describe('PrismaCommandRepository', () => {
     it('should create and return a command', async () => {
       const input = { deviceId: 'device-1', type: 'GRANT_TIME', expiresAt: new Date('2026-01-02'), policyVersion: 'v1' };
       const created = { id: 'cmd-new', deviceId: 'device-1', type: 'GRANT_TIME', status: 'PENDING', result: null, expiresAt: new Date('2026-01-02'), policyVersion: 'v1', createdAt: new Date('2026-01-01'), updatedAt: new Date('2026-01-01') };
+      mockPrismaDevice.findUnique.mockResolvedValue({ id: 'device-1', familyId: 'fam-1' });
       mockPrismaCommand.create.mockResolvedValue(created);
 
       const result = await repository.create(input);

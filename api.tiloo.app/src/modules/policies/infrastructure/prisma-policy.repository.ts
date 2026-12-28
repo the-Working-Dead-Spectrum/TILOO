@@ -6,17 +6,21 @@ import type { PolicyRepository, Policy, CreatePolicyInput } from '../domain/inte
 export class PrismaPolicyRepository implements PolicyRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findCurrentByChild(childId: string): Promise<Policy | null> {
+  async findCurrentByChild(childId: string, familyId?: string): Promise<Policy | null> {
+    const where: any = { childId, status: 'PUBLISHED' };
+    if (familyId) where.familyId = familyId;
     const record = await this.prisma.policy.findFirst({
-      where: { childId, status: 'PUBLISHED' },
+      where,
       orderBy: { version: 'desc' },
     });
     if (!record) return null;
     return this.mapToDomain(record);
   }
 
-  async findById(id: string): Promise<Policy | null> {
-    const record = await this.prisma.policy.findUnique({ where: { id } });
+  async findById(id: string, familyId?: string): Promise<Policy | null> {
+    const where: any = { id };
+    if (familyId) where.familyId = familyId;
+    const record = await this.prisma.policy.findUnique({ where });
     if (!record) return null;
     return this.mapToDomain(record);
   }
@@ -37,9 +41,12 @@ export class PrismaPolicyRepository implements PolicyRepository {
     id: string,
     expectedVersion: number,
     data: { status?: string },
+    familyId?: string,
   ): Promise<Policy> {
+    const where: any = { id, version: expectedVersion };
+    if (familyId) where.familyId = familyId;
     const record = await this.prisma.policy.update({
-      where: { id, version: expectedVersion },
+      where,
       data: {
         ...(data.status !== undefined && { status: data.status }),
         version: { increment: 1 },

@@ -1,7 +1,7 @@
 export interface SyncEventRepository {
-  findByDevice(deviceId: string): Promise<SyncEvent[]>;
-  create(data: CreateSyncEventInput): Promise<SyncEvent>;
-  markProcessed(id: string): Promise<void>;
+  findByDevice(deviceId: string, familyId?: string): Promise<SyncEvent[]>;
+  create(data: CreateSyncEventInput & { familyId?: string }): Promise<SyncEvent>;
+  markProcessed(id: string, familyId?: string): Promise<void>;
   findUnprocessed(): Promise<SyncEvent[]>;
 }
 

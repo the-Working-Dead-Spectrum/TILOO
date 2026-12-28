@@ -36,23 +36,21 @@ export class FirebaseAuthGuard extends FirebaseTokenGuard {
       });
     }
 
-    // 1. Chercher par firebase_uid d'abord
+    // 1. Chercher par firebase_uid uniquement (source de vérité = token Firebase)
     let dbUser = await this.userRepository.findByFirebaseUid(user.firebaseUid);
 
-    // 2. Si pas trouvé, chercher par email (cas où l'UID a changé)
+    // 2. Si pas trouvé, accès refusé (pas de rattachement par e-mail non vérifié)
     if (!dbUser) {
-      dbUser = await this.userRepository.findByEmail(user.email);
-    }
-
-    // 3. Si toujours pas trouvé, créer automatiquement l'utilisateur
-    if (!dbUser) {
-      dbUser = await this.userRepository.create({
-        firebaseUid: user.firebaseUid,
-        email: user.email,
-        emailVerified: user.emailVerified ?? false,
+      throw new Rfc9457Exception({
+        type: 'https://api.tiloo.app/errors/user-not-found',
+        title: 'User not found',
+        status: 403,
+        detail: 'Aucun compte lié à cet utilisateur Firebase.',
+        code: 'USER_NOT_LINKED',
       });
     }
 
+    // 3. Vérifier que le compte est actif
     if (dbUser.status !== 'active') {
       throw new Rfc9457Exception({
         type: 'https://api.tiloo.app/errors/forbidden',
@@ -68,9 +66,8 @@ export class FirebaseAuthGuard extends FirebaseTokenGuard {
       await this.userRepository.linkFirebaseUid(dbUser.id, user.firebaseUid);
     }
 
-    // Attach the DB user id and the real Firebase UID from the verified token.
-    // firebaseUid must reflect the token's UID (identity source of truth), not
-    // the (currently empty) DB column, which the Prisma schema does not store yet.
+    // Attach the DB user id, the real Firebase UID from the verified token,
+    // and the familyId from the guardian's family membership.
     request.user = {
       sub: dbUser.id,
       firebaseUid: user.firebaseUid,

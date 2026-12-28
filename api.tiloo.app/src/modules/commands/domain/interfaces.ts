@@ -1,8 +1,9 @@
 export interface CommandRepository {
-  findByDevice(deviceId: string): Promise<Command[]>;
-  findById(id: string): Promise<Command | null>;
-  create(data: CreateCommandInput): Promise<Command>;
-  update(args: { where: { id: string }; data: UpdateCommandInput }): Promise<Command>;
+  findByFamily(familyId: string): Promise<Command[]>;
+  findByDevice(deviceId: string, familyId?: string): Promise<Command[]>;
+  findById(id: string, familyId?: string): Promise<Command | null>;
+  create(data: CreateCommandInput & { familyId?: string }): Promise<Command>;
+  update(args: { where: { id: string }; data: UpdateCommandInput }, familyId?: string): Promise<Command>;
 }
 
 export interface Command {

@@ -1,8 +1,8 @@
 export interface DeviceRepository {
-  findById(id: string): Promise<Device | null>;
+  findById(id: string, familyId?: string): Promise<Device | null>;
   findByFamily(familyId: string): Promise<Device[]>;
   create(data: CreateDeviceInput): Promise<Device>;
-  delete(id: string): Promise<void>;
+  delete(id: string, familyId?: string): Promise<void>;
 }
 
 export interface Device {

@@ -7,8 +7,8 @@ export class AuditService {
     @Inject('AuditRepository') private readonly auditRepository: AuditRepository,
   ) {}
 
-  async findAll(filters: AuditFilter): Promise<AuditEntry[]> {
-    return this.auditRepository.findAll(filters);
+  async findAll(filters: AuditFilter, familyId: string): Promise<AuditEntry[]> {
+    return this.auditRepository.findAll(filters, familyId);
   }
 
   async create(data: CreateAuditEntryInput): Promise<AuditEntry> {

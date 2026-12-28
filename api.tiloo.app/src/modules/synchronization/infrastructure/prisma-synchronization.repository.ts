@@ -13,12 +13,25 @@ import type {
 export class PrismaSyncEventRepository implements SyncEventRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findByDevice(deviceId: string): Promise<SyncEvent[]> {
-    const records = await this.prisma.syncEvent.findMany({ where: { deviceId } });
+  async findByDevice(deviceId: string, familyId?: string): Promise<SyncEvent[]> {
+    const where: any = { deviceId };
+    if (familyId) {
+      where.device = { familyId };
+    }
+    const records = await this.prisma.syncEvent.findMany({ where });
     return records.map((record) => this.mapToDomain(record));
   }
 
-  async create(data: CreateSyncEventInput): Promise<SyncEvent> {
+  async create(data: CreateSyncEventInput & { familyId?: string }): Promise<SyncEvent> {
+    // Verify the device belongs to the family before creating a sync event
+    if (data.familyId) {
+      const device = await this.prisma.device.findUnique({
+        where: { id: data.deviceId, familyId: data.familyId },
+      });
+      if (!device) {
+        throw new Error('Device not found or does not belong to this family');
+      }
+    }
     const record = await this.prisma.syncEvent.create({
       data: {
         deviceId: data.deviceId,
@@ -31,9 +44,13 @@ export class PrismaSyncEventRepository implements SyncEventRepository {
     return this.mapToDomain(record);
   }
 
-  async markProcessed(id: string): Promise<void> {
+  async markProcessed(id: string, familyId?: string): Promise<void> {
+    const where: any = { id };
+    if (familyId) {
+      where.device = { familyId };
+    }
     await this.prisma.syncEvent.update({
-      where: { id },
+      where,
       data: { processedAt: new Date() },
     });
   }
