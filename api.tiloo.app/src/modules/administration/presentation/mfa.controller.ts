@@ -19,6 +19,7 @@ import { Inject } from '@nestjs/common';
 import type { UserRepository } from '../../identity/domain/interfaces.js';
 import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
 import { Rfc9457Exception } from '../../../shared/presentation/exceptions/rfc9457.exception.js';
+import { MfaVerifyTokenDto, MfaEnableDto } from './dtos/administration.dto.js';
 
 @ApiTags('admin - MFA')
 @Controller('api/v1/admin/mfa')
@@ -64,7 +65,7 @@ export class MfaController {
   @ApiResponse({ status: 200, description: 'Token verified' })
   @RequirePermission(ADMIN_PERMISSIONS.MFA_CONFIGURE)
   async verify(
-    @Body(new ValidationPipe()) dto: { token: string; secret: string },
+    @Body(new ValidationPipe()) dto: MfaVerifyTokenDto,
   ) {
     const valid = this.mfaService.verifyToken(dto.token, dto.secret);
     return { valid };
@@ -79,7 +80,7 @@ export class MfaController {
   @RequirePermission(ADMIN_PERMISSIONS.MFA_CONFIGURE)
   async enable(
     @Request() req: AuthenticatedRequest,
-    @Body(new ValidationPipe()) dto: { secret: string; token: string },
+    @Body(new ValidationPipe()) dto: MfaEnableDto,
   ) {
     const userId = req.user!.sub;
     const valid = this.mfaService.verifyToken(dto.token, dto.secret);

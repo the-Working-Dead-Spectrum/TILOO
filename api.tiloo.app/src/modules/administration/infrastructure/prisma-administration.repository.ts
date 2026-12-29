@@ -138,6 +138,16 @@ export class PrismaAdminRepository implements AdminRepository {
     return (result as any[]).map((r) => this.mapToAuditLog(r));
   }
 
+  async purgeOlderThanAuditLogs(cutoffDate: Date): Promise<{ deletedCount: number }> {
+    const result = await this.prisma.$queryRaw(sql`
+      DELETE FROM audit_log
+      WHERE created_at < ${cutoffDate}
+      RETURNING id
+    `);
+    const rows = result as any[];
+    return { deletedCount: rows.length };
+  }
+
   async countStats(filters: StatsFilter): Promise<StatsResult> {
     let query: string;
     let values: any[] = [];

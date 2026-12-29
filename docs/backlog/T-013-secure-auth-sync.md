@@ -1,7 +1,7 @@
 ---
 id: T-013
 title: Secure /auth/sync endpoint (S1-01, S1-02, S1-03)
-status: review
+status: done
 owner: fullstack-devops
 author_of_code: fullstack-devops
 priority: P0
@@ -52,7 +52,56 @@ As a platform user authenticating via Firebase, I want my TILOO account to be cr
 - [fullstack-devops] No database migration required (no schema change), per task technical notes.
 
 ## Review
-(filled by tech-lead-po)
+Verdict : GO
+
+### Preuves par critère d'acceptation
+- AC1 (identité depuis le token) : `auth.controller.ts:42-54` — `req.user` de `FirebaseAuthGuard`, jamais du corps.
+- AC2 (mismatch body/token → 403, pas de modification) : `auth.controller.ts:69-87` — `IDENTITY_MISMATCH` avant tout appel au service.
+- AC3 (pas de rôle admin auto-assigné) : `auth.service.ts:70-71, 96-97` — aucune assignation de rôle ; `mapToPublicProfile` n'expose pas `role`.
+- AC4 (pas de mfaSecret/role/firebaseUid dans la réponse) : `auth.service.ts:105-118` + `sync-user.dto.ts` — champs sensibles exclus du DTO public.
+- AC5 (re-attachment rejetée si email non vérifié) : `auth.service.ts:78-80` — `EmailNotVerifiedException` avant `findByEmail`.
+- AC6 (token manquant/invalide → 401 avant DB) : `FirebaseAuthGuard` rejette avant le controller ; `auth.controller.ts:43-51, 56-64` — 401 `USER_NOT_AUTHENTICATED`.
+
+### Qualité
+- 11 nouveaux tests (auth.service.spec.ts + auth.controller.spec.ts). Suite complète : 250/250.
+- `tsc --noEmit` propre. Lint : aucun avertissement nouveau.
+
+### Remarques (non bloquantes)
+- `FirebaseAuthGuard` fait un accès DB même quand le token est valide (dette connue S1-04, préexistante, hors périmètre T-013).
+- `SyncFirebaseBodyDto.emailVerified` est présent dans le DTO de body mais ignoré par le controller (seul le token fait foi) — légèrement confusant, à nettoyer en follow-up.
 
 ## QA report
-(filled by the QA agent)
+
+### Independent verification of acceptance criteria
+
+| # | Criterion | Verdict | Evidence |
+|---|-----------|---------|----------|
+| AC1 | Identity extracted from token (firebaseUid, email, emailVerified), not from body | CONFORME | `auth.controller.ts:42-54` — `req.user` from `FirebaseAuthGuard`, never from request body |
+| AC2 | Body email/firebaseUid different from token → 403, no account created/modified | CONFORME | `auth.controller.ts:69-87` — `IDENTITY_MISMATCH` before any service call; test confirms `syncFirebase` not called |
+| AC3 | No `super_administrator`/admin role assigned automatically | CONFORME | `auth.service.ts:70-71, 96-97` — no role assignment; roles come from DB only |
+| AC4 | Response excludes `mfaSecret`, `role`, `firebaseUid` and other sensitive fields | CONFORME | `auth.service.ts:105-118` + `sync-user.dto.ts` — `mapToPublicProfile` omits all sensitive fields |
+| AC5 | Email-based re-attachment rejected when `emailVerified` is false | CONFORME | `auth.service.ts:78-80` — `EmailNotVerifiedException` before `findByEmail` |
+| AC6 | Missing/invalid token → 401 before any DB access | CONFORME | `firebase-token.guard.ts:14-36` — 401 `TOKEN_MISSING`/`TOKEN_INVALID` before DB; `super.canActivate` runs before DB in `FirebaseAuthGuard` |
+
+### Tests executed
+- Automated: 250/250 passed (30 test files), including 11 new T-013 tests (`auth.service.spec.ts` + `auth.controller.spec.ts`)
+- `tsc --noEmit`: clean, no errors
+- `npm run lint`: no new warnings (only pre-existing ones remain)
+
+### Bugs
+No blocking bug found.
+
+### Non-blocking remarks (known debt)
+- `FirebaseAuthGuard` performs a DB access even when the token is valid (known debt S1-04, pre-existing, out of scope for T-013).
+- `SyncFirebaseBodyDto.emailVerified` is present in the body DTO but ignored by the controller (only the token matters) — slightly confusing, cleanup scheduled as follow-up.
+
+### Residual risks / uncovered areas
+- DB access in `FirebaseAuthGuard` before reaching the controller (S1-04) is out of scope for T-013 but means a valid token still triggers a DB query for `/auth/sync`.
+
+### Regression check
+- Full suite 250/250: all adjacent areas pass.
+
+### Verdict
+**ACCEPTÉ** — all 6 acceptance criteria verified, tests pass, tsc and lint clean.
+
+Prochaine action : statut T-013 passé à `done`.

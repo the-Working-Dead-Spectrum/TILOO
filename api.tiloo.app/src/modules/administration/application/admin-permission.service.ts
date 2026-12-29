@@ -1,18 +1,13 @@
 import { Injectable, Inject } from '@nestjs/common';
-import type {
-  PermissionRepository,
-  AdminRolePermissionRepository,
-  UserAdminRoleRepository,
-} from '../../identity/domain/interfaces.js';
+import type { PermissionRepository, UserAdminRoleRepository } from '../../identity/domain/interfaces.js';
 import type { AdminPermission } from '../common/permissions.js';
+import { ROLE_PERMISSIONS, hasPermission as roleHasPermission } from '../common/permissions.js';
 
 @Injectable()
 export class AdminPermissionService {
   constructor(
     @Inject('UserAdminRoleRepository')
     private readonly userAdminRoleRepository: UserAdminRoleRepository,
-    @Inject('AdminRolePermissionRepository')
-    private readonly adminRolePermissionRepository: AdminRolePermissionRepository,
     @Inject('PermissionRepository')
     private readonly permissionRepository: PermissionRepository,
   ) {}
@@ -22,8 +17,10 @@ export class AdminPermissionService {
     const permissions: string[] = [];
 
     for (const roleName of roleNames) {
-      const rolePermissions = await this.adminRolePermissionRepository.findPermissionsByRoleId(roleName);
-      permissions.push(...rolePermissions);
+      const rolePermissions = ROLE_PERMISSIONS[roleName];
+      if (rolePermissions) {
+        permissions.push(...rolePermissions);
+      }
     }
 
     // Dédupliquer
@@ -38,5 +35,10 @@ export class AdminPermissionService {
   async getAllPermissions(): Promise<string[]> {
     const perms = await this.permissionRepository.findAll();
     return perms.map((p) => p.code);
+  }
+
+  /** Check a permission directly from a list of role names (in-memory, no DB round-trip). */
+  hasPermissionFromRoles(userRoles: string[], permission: AdminPermission): boolean {
+    return roleHasPermission(userRoles, permission);
   }
 }

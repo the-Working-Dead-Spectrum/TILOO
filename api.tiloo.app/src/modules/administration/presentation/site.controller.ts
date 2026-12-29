@@ -15,9 +15,10 @@ import { SiteService } from '../application/site.service.js';
 import {
   SiteDto,
   SiteFilterDto,
+  SiteReportDto,
+  SiteReportFilterDto,
   CreateSiteDto,
   UpdateSiteDto,
-  SiteReportDto,
   ProcessSiteReportDto,
 } from './dtos/administration.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
@@ -101,11 +102,11 @@ export class SiteController {
   @ApiResponse({ status: 200, type: [SiteReportDto] })
   @RequirePermission(ADMIN_PERMISSIONS.SITE_REPORT_READ)
   async listReports(
-    @Query(new ValidationPipe()) filter: { siteId?: string; status?: string },
+    @Query(new ValidationPipe()) filter: SiteReportFilterDto,
   ): Promise<SiteReportDto[]> {
     return this.siteService.listReports({
       siteId: filter.siteId,
-      status: filter.status as any,
+      status: filter.status,
     });
   }
 
