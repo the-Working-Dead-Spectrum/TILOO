@@ -1,5 +1,11 @@
 import { registerAs } from '@nestjs/config';
 
+const defaultCorsOrigins = [
+  'http://localhost:3001',
+  'http://localhost:3002',
+  'http://localhost:3000',
+];
+
 export const configuration = registerAs('app', () => ({
   port: parseInt(process.env.PORT ?? '3000', 10),
   nodeEnv: process.env.NODE_ENV ?? 'development',
@@ -23,7 +29,10 @@ export const configuration = registerAs('app', () => ({
     hashLength: parseInt(process.env.ARGON2_HASH_LENGTH ?? '32', 10),
   },
   cors: {
-    origin: process.env.CORS_ORIGIN ?? 'http://localhost:3000',
+    origin: (process.env.CORS_ORIGIN ?? defaultCorsOrigins.join(','))
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
   },
   rateLimit: {
     windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS ?? '60000', 10),

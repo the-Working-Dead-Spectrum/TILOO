@@ -7,7 +7,6 @@ import {
   Body,
   Query,
   UseGuards,
-  Request,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { TeamService } from '../application/team.service.js';
@@ -21,7 +20,6 @@ import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.g
 import { PermissionsGuard } from '../guards/permissions.guard.js';
 import { RequirePermission } from '../guards/require-permission.decorator.js';
 import { RequireMFA } from '../guards/require-mfa.decorator.js';
-import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
 import { ADMIN_PERMISSIONS } from '../common/permissions.js';
 
 @ApiTags('admin - \u00e9quipe et habilitations')
@@ -58,12 +56,9 @@ export class TeamController {
   @RequireMFA()
   async invite(
     @Body(new ValidationPipe()) dto: InviteAdminDto,
-    @Request() req: AuthenticatedRequest,
   ): Promise<TeamMemberDto> {
     const { email, roles } = dto;
-    const passwordHash = 'pending-invitation';
-    const familyId = req.user!.familyId;
-    return this.teamService.invite({ email, roles, passwordHash, familyId });
+    return this.teamService.invite({ email, roles });
   }
 
   @Patch(':id/roles')

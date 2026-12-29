@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 import type {
   ContentRepository,
@@ -91,16 +91,23 @@ export class PrismaContentProgressRepository implements ContentProgressRepositor
 
   async findByChildAndContent(
     childId: string,
-    contentId: string
+    contentId: string,
+    familyId: string,
   ): Promise<ContentProgress | null> {
     const record = await this.prisma.contentProgress.findFirst({
-      where: { childId, contentId },
+      where: { childId, contentId, child: { familyId } },
     });
     if (!record) return null;
     return this.mapToDomain(record);
   }
 
-  async create(data: CreateContentProgressInput): Promise<ContentProgress> {
+  async create(data: CreateContentProgressInput, familyId: string): Promise<ContentProgress> {
+    const child = await this.prisma.child.findFirst({
+      where: { id: data.childId, familyId },
+      select: { id: true },
+    });
+    if (!child) throw new NotFoundException('Child not found');
+
     const record = await this.prisma.contentProgress.create({
       data: {
         childId: data.childId,
@@ -111,14 +118,16 @@ export class PrismaContentProgressRepository implements ContentProgressRepositor
     return this.mapToDomain(record);
   }
 
-  async update(id: string, data: UpdateContentProgressInput): Promise<ContentProgress> {
-    const record = await this.prisma.contentProgress.update({
-      where: { id },
+  async update(id: string, data: UpdateContentProgressInput, familyId: string): Promise<ContentProgress> {
+    const result = await this.prisma.contentProgress.updateMany({
+      where: { id, child: { familyId } },
       data: {
         progress: data.progress,
         completedAt: data.completedAt ?? null,
       },
     });
+    if (result.count === 0) throw new NotFoundException('Content progress not found');
+    const record = await this.prisma.contentProgress.findUniqueOrThrow({ where: { id } });
     return this.mapToDomain(record);
   }
 

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, IsDateString, IsUUID } from 'class-validator';
+import { IsString, IsOptional, IsDateString, IsUUID, IsObject } from 'class-validator';
 
 export class SyncEventDto {
   @ApiProperty()
@@ -18,6 +18,7 @@ export class SyncEventDto {
   schemaVersion: string;
 
   @ApiProperty()
+  @IsObject()
   payload: any;
 
   @ApiPropertyOptional()
@@ -46,6 +47,7 @@ export class CreateSyncEventDto {
   schemaVersion?: string;
 
   @ApiProperty()
+  @IsObject()
   payload: any;
 }
 
@@ -63,6 +65,7 @@ export class OutboxDto {
   type: string;
 
   @ApiProperty()
+  @IsObject()
   payload: any;
 
   @ApiProperty()

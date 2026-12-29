@@ -109,10 +109,6 @@ export class InstalledAppDto {
 export class UpsertInstalledAppDto {
   @ApiProperty()
   @IsString()
-  deviceId: string;
-
-  @ApiProperty()
-  @IsString()
   appName: string;
 
   @ApiProperty()

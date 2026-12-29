@@ -4,16 +4,16 @@ import { PrismaContentRepository } from './prisma-content.repository.js';
 import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 
 const mockQueryRaw = vi.fn();
-const mockQueryRawUnsafe = vi.fn();
+const mockExecuteRaw = vi.fn();
 
 const mockPrismaService = {
   $queryRaw: mockQueryRaw,
-  $queryRawUnsafe: mockQueryRawUnsafe,
+  $executeRaw: mockExecuteRaw,
   $connect: vi.fn(),
   $disconnect: vi.fn(),
 } as unknown as PrismaService & {
   $queryRaw: ReturnType<typeof vi.fn>;
-  $queryRawUnsafe: ReturnType<typeof vi.fn>;
+  $executeRaw: ReturnType<typeof vi.fn>;
 };
 
 describe('PrismaContentRepository (admin)', () => {
@@ -21,6 +21,7 @@ describe('PrismaContentRepository (admin)', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockPrismaService.$executeRaw.mockResolvedValue(1);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -55,8 +56,8 @@ describe('PrismaContentRepository (admin)', () => {
 
       await repository.findAll({ status: 'brouillon' });
 
-      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string };
-      expect(call.query).toContain('status');
+      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { sql: string };
+      expect(call.sql).toContain('status');
     });
   });
 
@@ -129,21 +130,21 @@ describe('PrismaContentRepository (admin)', () => {
 
       await repository.update('c-1', { title: "'; DROP TABLE educational_content; --" });
 
-      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string; values: unknown[] };
-      expect(call.query).not.toContain("'; DROP TABLE educational_content; --");
+      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { sql: string; values: unknown[] };
+      expect(call.sql).not.toContain("'; DROP TABLE educational_content; --");
       expect(call.values).toContain("'; DROP TABLE educational_content; --");
-      expect(call.query).toContain('title = $1');
+      expect(call.sql).toContain('title = ?');
     });
   });
 
   describe('delete', () => {
     it('should delete content by id', async () => {
-      mockPrismaService.$queryRaw.mockResolvedValue({});
+      mockPrismaService.$executeRaw.mockResolvedValue(1);
 
       await repository.delete('c-1');
 
-      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string };
-      expect(call.query).toContain('DELETE FROM educational_content');
+      const call = mockPrismaService.$executeRaw.mock.calls[0][0] as { sql: string };
+      expect(call.sql).toContain('DELETE FROM educational_content');
     });
   });
 

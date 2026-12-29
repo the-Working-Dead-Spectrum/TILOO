@@ -54,9 +54,9 @@ describe('PrismaComplianceRepository', () => {
 
       await repository.findAll({ type: 'erasure', status: 'completed' });
 
-      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string };
-      expect(call.query).toContain('type');
-      expect(call.query).toContain('status');
+      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { sql: string };
+      expect(call.sql).toContain('type');
+      expect(call.sql).toContain('status');
     });
   });
 

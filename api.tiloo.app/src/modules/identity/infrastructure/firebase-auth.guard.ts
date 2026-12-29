@@ -6,7 +6,6 @@ import {
 import { FirebaseAdminService } from './firebase-admin.service.js';
 import { FirebaseTokenGuard } from './firebase-token.guard.js';
 import type { UserRepository } from '../domain/interfaces.js';
-import type { SessionRepository } from '../domain/interfaces.js';
 import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
 import { Rfc9457Exception } from '../../../shared/presentation/exceptions/rfc9457.exception.js';
 
@@ -15,8 +14,6 @@ export class FirebaseAuthGuard extends FirebaseTokenGuard {
   constructor(
     firebaseAdmin: FirebaseAdminService,
     @Inject('UserRepository') private readonly userRepository: UserRepository,
-    @Inject('SessionRepository')
-    private readonly sessionRepository: SessionRepository,
   ) {
     super(firebaseAdmin);
   }
@@ -62,31 +59,23 @@ export class FirebaseAuthGuard extends FirebaseTokenGuard {
         code: 'ACCOUNT_NOT_ALLOWED',
       });
     }
+    if (dbUser.familySuspended) {
+      throw new Rfc9457Exception({
+        type: 'https://api.tiloo.app/errors/family-suspended',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'Le compte familial est suspendu.',
+        code: 'FAMILY_SUSPENDED',
+      });
+    }
 
     // 4. Mettre à jour le firebase_uid si celui du token est différent
     if (dbUser.firebaseUid !== user.firebaseUid) {
       await this.userRepository.linkFirebaseUid(dbUser.id, user.firebaseUid);
     }
 
-    // 5. Session revocation (S2-02): if the user has sessions and all are revoked,
-    //    access is denied. Users with no sessions yet (session system not used)
-    //    are allowed — the check becomes effective once sessions are created.
-    const allSessions = await this.sessionRepository.findAllByUser(dbUser.id);
-    if (allSessions.length > 0) {
-      const activeSessions = await this.sessionRepository.findActiveByUser(dbUser.id);
-      if (activeSessions.length === 0) {
-        throw new Rfc9457Exception({
-          type: 'https://api.tiloo.app/errors/forbidden',
-          title: 'Forbidden',
-          status: 403,
-          detail:
-            'Toutes les sessions sont révoquées. Veuillez vous reconnecter.',
-          code: 'NO_ACTIVE_SESSION',
-        });
-      }
-    }
-
-    // Attach the DB user id, the real Firebase UID from the verified token,
+    // Firebase token verification checks revocation with Firebase Auth.
+    // Attach the DB user id and the real Firebase UID from the verified token,
     // and the familyId from the guardian's family membership.
     request.user = {
       sub: dbUser.id,
@@ -96,6 +85,7 @@ export class FirebaseAuthGuard extends FirebaseTokenGuard {
       role: user.role,
       familyId: dbUser.familyId ?? '',
       type: user.type,
+      mfaEnabled: dbUser.mfaEnabled,
     };
 
     return true;

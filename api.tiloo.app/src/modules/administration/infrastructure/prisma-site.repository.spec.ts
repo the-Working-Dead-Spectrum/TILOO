@@ -4,16 +4,16 @@ import { PrismaSiteRepository } from './prisma-site.repository.js';
 import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 
 const mockQueryRaw = vi.fn();
-const mockQueryRawUnsafe = vi.fn();
+const mockExecuteRaw = vi.fn();
 
 const mockPrismaService = {
   $queryRaw: mockQueryRaw,
-  $queryRawUnsafe: mockQueryRawUnsafe,
+  $executeRaw: mockExecuteRaw,
   $connect: vi.fn(),
   $disconnect: vi.fn(),
 } as unknown as PrismaService & {
   $queryRaw: ReturnType<typeof vi.fn>;
-  $queryRawUnsafe: ReturnType<typeof vi.fn>;
+  $executeRaw: ReturnType<typeof vi.fn>;
 };
 
 describe('PrismaSiteRepository', () => {
@@ -21,6 +21,7 @@ describe('PrismaSiteRepository', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockPrismaService.$executeRaw.mockResolvedValue(1);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -53,8 +54,9 @@ describe('PrismaSiteRepository', () => {
 
       await repository.findAll({ status: 'signale' });
 
-      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string };
-      expect(call.query).toContain('status');
+      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { sql: string };
+      expect(call.sql).toContain('status');
+      expect(call.sql).toContain('FROM sites');
     });
   });
 
@@ -119,24 +121,25 @@ describe('PrismaSiteRepository', () => {
 
       await repository.update('s-1', { name: "'; DROP TABLE site; --" });
 
-      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string; values: unknown[] };
+      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { sql: string; values: unknown[] };
       // The malicious string must NOT be interpolated raw into the query text
-      expect(call.query).not.toContain("'; DROP TABLE site; --");
+      expect(call.sql).not.toContain("'; DROP TABLE site; --");
       // It must be passed as a bound parameter value
       expect(call.values).toContain("'; DROP TABLE site; --");
       // The query must use parameterized placeholders
-      expect(call.query).toContain('name = $1');
+      expect(call.sql).toContain('name = ?');
+      expect(call.sql).toContain('UPDATE sites');
     });
   });
 
   describe('delete', () => {
     it('should delete site by id', async () => {
-      mockPrismaService.$queryRaw.mockResolvedValue({});
+      mockPrismaService.$executeRaw.mockResolvedValue(1);
 
       await repository.delete('s-1');
 
-      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string };
-      expect(call.query).toContain('DELETE FROM site');
+      const call = mockPrismaService.$executeRaw.mock.calls[0][0] as { sql: string };
+      expect(call.sql).toContain('DELETE FROM sites');
     });
   });
 
@@ -158,9 +161,9 @@ describe('PrismaSiteRepository', () => {
 
       await repository.findReports({ siteId: 's-1', status: 'ouvert' });
 
-      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string };
-      expect(call.query).toContain('site_id');
-      expect(call.query).toContain('status');
+      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { sql: string };
+      expect(call.sql).toContain('site_id');
+      expect(call.sql).toContain('status');
     });
   });
 

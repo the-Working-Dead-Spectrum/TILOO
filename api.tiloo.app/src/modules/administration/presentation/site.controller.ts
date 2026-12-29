@@ -49,6 +49,19 @@ export class SiteController {
     });
   }
 
+  @Get('reports')
+  @ApiOperation({ summary: 'Liste des signalements de sites' })
+  @ApiResponse({ status: 200, type: [SiteReportDto] })
+  @RequirePermission(ADMIN_PERMISSIONS.SITE_REPORT_READ)
+  async listReports(
+    @Query(new ValidationPipe()) filter: SiteReportFilterDto,
+  ): Promise<SiteReportDto[]> {
+    return this.siteService.listReports({
+      siteId: filter.siteId,
+      status: filter.status,
+    });
+  }
+
   @Get(':siteId')
   @ApiOperation({ summary: 'D\u00e9tail d\u2019un site' })
   @ApiResponse({ status: 200, type: SiteDto })
@@ -95,19 +108,6 @@ export class SiteController {
   @RequirePermission(ADMIN_PERMISSIONS.SITE_DELETE)
   async delete(@Param('siteId') siteId: string): Promise<void> {
     await this.siteService.deleteSite(siteId);
-  }
-
-  @Get('reports')
-  @ApiOperation({ summary: 'Liste des signalements de sites' })
-  @ApiResponse({ status: 200, type: [SiteReportDto] })
-  @RequirePermission(ADMIN_PERMISSIONS.SITE_REPORT_READ)
-  async listReports(
-    @Query(new ValidationPipe()) filter: SiteReportFilterDto,
-  ): Promise<SiteReportDto[]> {
-    return this.siteService.listReports({
-      siteId: filter.siteId,
-      status: filter.status,
-    });
   }
 
   @Post('reports/:reportId/process')

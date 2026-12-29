@@ -56,7 +56,7 @@
     </header>
 
     <!-- Sidebar (desktop) -->
-    <Sidebar class="hidden md:block" />
+    <Sidebar :is-open="isSidebarOpen" @close="isSidebarOpen = false" />
 
     <!-- Main content -->
     <main class="md:ml-64 px-page-margin md:px-gutter-xl py-gutter-lg">
@@ -77,11 +77,10 @@
 <script setup lang="ts">
 import Sidebar from '~/components/layout/Sidebar.vue';
 import { useAuthStore } from '~/stores/auth';
-import { useRoute, navigateTo } from '#app';
-import { ref, computed } from 'vue';
+import { navigateTo } from '#app';
+import { ref } from 'vue';
 
 const authStore = useAuthStore();
-const route = useRoute();
 const isSidebarOpen = ref(false);
 
 function toggleSidebar() {

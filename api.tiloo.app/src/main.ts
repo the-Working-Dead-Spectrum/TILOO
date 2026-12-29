@@ -1,20 +1,19 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { pathToFileURL } from 'node:url';
 import { AppModule } from './app.module.js';
 import { Rfc9457ExceptionFilter } from './shared/presentation/exceptions/rfc9457.exception.filter.js';
 
 export async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const configService = app.get(ConfigService);
 
   app.enableCors({
-    origin: [
-      'http://localhost:3001', // dashboard
-      'http://localhost:3002', // parents
-      'http://localhost:3000', // landing / même origine API
-    ],
+    origin: configService.get<string[]>('app.cors.origin') ?? [],
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
-    allowedHeaders: 'Content-Type, Authorization, Accept',
+    allowedHeaders: 'Content-Type, Authorization, Accept, X-MFA-Proof',
     credentials: true,
   });
 
@@ -43,6 +42,6 @@ export async function bootstrap() {
 }
 
 // Only start the server when this file is run directly, not when imported in tests
-if (import.meta.main) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await bootstrap();
 }

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, IsUUID, IsDateString } from 'class-validator';
+import { IsString, IsOptional, IsUUID, IsDateString, IsObject } from 'class-validator';
 
 export class ActivityDto {
   @ApiProperty()
@@ -18,6 +18,7 @@ export class ActivityDto {
   occurredAt: Date;
 
   @ApiProperty()
+  @IsObject()
   payload: any;
 
   @ApiProperty()
@@ -43,5 +44,6 @@ export class CreateActivityDto {
   occurredAt?: Date;
 
   @ApiProperty()
+  @IsObject()
   payload: any;
 }

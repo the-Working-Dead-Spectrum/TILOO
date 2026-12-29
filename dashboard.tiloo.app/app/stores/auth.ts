@@ -1,12 +1,14 @@
 import { defineStore } from 'pinia';
 import type { GuardianDto } from '~/types/api';
-import { authApi, setIdToken, getIdToken, ApiError } from '~/utils/api';
+import { authApi, setIdToken, setMfaProof, getIdToken, ApiError } from '~/utils/api';
 import {
   getAuth,
   signInWithEmailAndPassword,
   signInWithPopup,
   GoogleAuthProvider,
+  onAuthStateChanged,
   signOut,
+  type User,
 } from 'firebase/auth';
 import { getFirebaseApp } from '~/plugins/firebase.client';
 
@@ -32,6 +34,7 @@ export const useAuthStore = defineStore('auth', {
   getters: {
     guardianEmail: (state) => state.guardian?.email ?? null,
     guardianRole: (state) => state.guardian?.role ?? null,
+    guardianRoles: (state) => state.guardian?.roles ?? (state.guardian?.role ? [state.guardian.role] : []),
     guardianId: (state) => state.guardian?.id ?? null
   },
 
@@ -46,6 +49,46 @@ export const useAuthStore = defineStore('auth', {
       this.isAuthenticated = true;
     },
 
+    setGuardianFromProfile(profile: Awaited<ReturnType<typeof authApi.profile>>) {
+      this.setGuardian({
+        id: profile.id,
+        email: profile.email,
+        role: profile.roles[0] ?? 'user',
+        roles: profile.roles,
+        mfaEnabled: profile.mfaEnabled,
+        isActive: profile.status === 'active',
+      });
+    },
+
+    async restore(): Promise<boolean> {
+      if (this.isAuthenticated) return true;
+
+      const auth = getAuth(getFirebaseApp());
+      const user = await new Promise<User | null>((resolve, reject) => {
+        let unsubscribe: (() => void) | undefined;
+        unsubscribe = onAuthStateChanged(
+          auth,
+          (currentUser) => {
+            unsubscribe?.();
+            resolve(currentUser);
+          },
+          reject,
+        );
+      });
+      if (!user) return false;
+
+      const idToken = await user.getIdToken();
+      setIdToken(idToken);
+      localStorage.setItem('id_token', idToken);
+      await authApi.sync({
+        firebaseUid: user.uid,
+        email: user.email ?? '',
+        emailVerified: user.emailVerified,
+      });
+      this.setGuardianFromProfile(await authApi.profile());
+      return true;
+    },
+
     clear() {
       this.accessToken = null;
       this.refreshToken = null;
@@ -53,12 +96,14 @@ export const useAuthStore = defineStore('auth', {
       this.isAuthenticated = false;
       this.error = null;
       setIdToken(null);
+      setMfaProof(null);
       localStorage.removeItem('id_token');
     },
 
     async login(email: string, password: string) {
       this.isLoading = true;
       this.error = null;
+      setMfaProof(null);
 
       try {
         const firebaseApp = getFirebaseApp();
@@ -78,14 +123,9 @@ export const useAuthStore = defineStore('auth', {
           emailVerified: userCredential.user.emailVerified,
         });
 
-        console.log(response);
+        const profile = await authApi.profile();
 
-        this.setGuardian({
-          id: response.user.id,
-          email: response.user.email,
-          role: response.user.role ?? 'user',
-          isActive: response.user.status === 'active',
-        });
+        this.setGuardianFromProfile(profile);
 
         return response;
       } catch (err) {
@@ -111,6 +151,7 @@ export const useAuthStore = defineStore('auth', {
     async loginWithGoogle() {
       this.isLoading = true;
       this.error = null;
+      setMfaProof(null);
 
       try {
         const firebaseApp = getFirebaseApp();
@@ -131,12 +172,9 @@ export const useAuthStore = defineStore('auth', {
           emailVerified: userCredential.user.emailVerified,
         });
 
-        this.setGuardian({
-          id: response.user.id,
-          email: response.user.email,
-          role: response.user.role ?? 'user',
-          isActive: response.user.status === 'active',
-        });
+        const profile = await authApi.profile();
+
+        this.setGuardianFromProfile(profile);
 
         return response;
       } catch (err) {

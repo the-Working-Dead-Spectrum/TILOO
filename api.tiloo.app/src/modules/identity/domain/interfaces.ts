@@ -23,6 +23,7 @@ export interface User {
   mfaSecret?: string;
   mfaType?: string;
   familyId?: string;
+  familySuspended?: boolean;
   createdAt: Date;
   updatedAt: Date;
   deletedAt?: Date;
@@ -99,10 +100,10 @@ export interface CreateSessionInput {
 
 export interface DevicePushTokenRepository {
   findByUserId(userId: string): Promise<DevicePushToken[]>;
-  findByFcmToken(fcmToken: string): Promise<DevicePushToken | null>;
+  findByFcmToken(userId: string, fcmToken: string): Promise<DevicePushToken | null>;
   create(data: CreateDevicePushTokenInput): Promise<DevicePushToken>;
-  update(id: string, data: UpdateDevicePushTokenInput): Promise<DevicePushToken>;
-  revoke(id: string): Promise<void>;
+  update(userId: string, id: string, data: UpdateDevicePushTokenInput): Promise<DevicePushToken>;
+  revoke(userId: string, id: string): Promise<void>;
 }
 
 export interface DevicePushToken {
@@ -110,16 +111,16 @@ export interface DevicePushToken {
   userId: string;
   deviceId?: string;
   fcmToken: string;
-  platform: 'android' | 'ios' | 'web';
-  status: 'active' | 'invalid' | 'revoked';
+  platform: string;
+  status: string | null;
   lastSeenAt?: Date;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: Date | null;
+  updatedAt: Date | null;
 }
 
 export interface CreateDevicePushTokenInput {
   userId: string;
-  deviceId?: string;
+  deviceId: string;
   fcmToken: string;
   platform: 'android' | 'ios' | 'web';
 }

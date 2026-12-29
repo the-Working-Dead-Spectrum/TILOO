@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Inject } from '@nestjs/common';
+import { Injectable, Inject } from '@nestjs/common';
 import type { TimeGrantRepository, TimeGrant, CreateTimeGrantInput, UpdateTimeGrantInput } from '../domain/interfaces.js';
 import type { UsageSessionRepository, UsageSession, CreateUsageSessionInput, UpdateUsageSessionInput } from '../domain/interfaces.js';
 
@@ -9,36 +9,32 @@ export class ScreenTimeService {
     @Inject('UsageSessionRepository') private readonly usageSessionRepository: UsageSessionRepository,
   ) {}
 
-  async listGrantsByChild(childId: string): Promise<TimeGrant[]> {
-    return this.timeGrantRepository.findByChild(childId);
+  async listGrantsByChild(childId: string, familyId: string): Promise<TimeGrant[]> {
+    return this.timeGrantRepository.findByChild(childId, familyId);
   }
 
-  async createGrant(data: CreateTimeGrantInput): Promise<TimeGrant> {
-    return this.timeGrantRepository.create(data);
+  async createGrant(data: CreateTimeGrantInput, familyId: string): Promise<TimeGrant> {
+    return this.timeGrantRepository.create(data, familyId);
   }
 
-  async updateGrant(id: string, data: UpdateTimeGrantInput): Promise<TimeGrant> {
-    const existing = await this.timeGrantRepository.findByChild('');
-    if (!existing.find(g => g.id === id)) {
-      throw new NotFoundException('Time grant not found');
-    }
-    return this.timeGrantRepository.update({ where: { id }, data });
+  async updateGrant(id: string, data: UpdateTimeGrantInput, familyId: string): Promise<TimeGrant> {
+    return this.timeGrantRepository.update(id, data, familyId);
   }
 
-  async deleteGrant(id: string): Promise<void> {
-    await this.timeGrantRepository.delete(id);
+  async deleteGrant(id: string, familyId: string): Promise<void> {
+    await this.timeGrantRepository.delete(id, familyId);
   }
 
-  async listSessionsByChild(childId: string): Promise<UsageSession[]> {
-    return this.usageSessionRepository.findByChild(childId);
+  async listSessionsByChild(childId: string, familyId: string): Promise<UsageSession[]> {
+    return this.usageSessionRepository.findByChild(childId, familyId);
   }
 
-  async listSessionsByDevice(deviceId: string): Promise<UsageSession[]> {
-    return this.usageSessionRepository.findByDevice(deviceId);
+  async listSessionsByDevice(deviceId: string, familyId: string): Promise<UsageSession[]> {
+    return this.usageSessionRepository.findByDevice(deviceId, familyId);
   }
 
-  async createSession(data: CreateUsageSessionInput): Promise<UsageSession> {
-    return this.usageSessionRepository.create(data);
+  async createSession(data: CreateUsageSessionInput, familyId: string): Promise<UsageSession> {
+    return this.usageSessionRepository.create(data, familyId);
   }
 
   async updateSession(id: string, data: UpdateUsageSessionInput): Promise<UsageSession> {

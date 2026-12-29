@@ -14,6 +14,8 @@ import { AdminAuditService } from './application/audit.service.js';
 import { OperationsService } from './application/operations.service.js';
 import { AdminPermissionService } from './application/admin-permission.service.js';
 import { MfaService } from './application/mfa.service.js';
+import { MfaProofService } from './application/mfa-proof.service.js';
+import { PermissionsGuard } from './guards/permissions.guard.js';
 
 // Presentation controllers
 import { FamilyController } from './presentation/family.controller.js';
@@ -60,6 +62,8 @@ import { PrismaOperationsRepository } from './infrastructure/prisma-operations.r
     OperationsService,
     AdminPermissionService,
     MfaService,
+    MfaProofService,
+    PermissionsGuard,
   ],
   controllers: [
     FamilyController,
@@ -85,6 +89,7 @@ import { PrismaOperationsRepository } from './infrastructure/prisma-operations.r
     OperationsService,
     AdminPermissionService,
     MfaService,
+    PermissionsGuard,
   ],
 })
 export class AdministrationModule {}

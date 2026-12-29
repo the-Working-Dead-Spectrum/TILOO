@@ -1,16 +1,14 @@
 import {
   Controller,
   Get,
-  Post,
-  Body,
   Query,
   UseGuards,
   Request,
+  ValidationPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AuditService } from '../application/audit.service.js';
-import { AuditEntryDto, AuditFilterDto, CreateAuditEntryDto } from './dtos/audit.dto.js';
-import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
+import { AuditEntryDto, AuditFilterDto } from './dtos/audit.dto.js';
 import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
 import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
 
@@ -39,25 +37,6 @@ export class AuditController {
     }, req.user!.familyId);
     return entries.map((e) => this.toDto(e));
   }
-
-  @Post()
-  @ApiOperation({ summary: 'Create audit entry' })
-  @ApiResponse({ status: 201, type: AuditEntryDto })
-  async create(
-    @Body(new ValidationPipe()) dto: CreateAuditEntryDto,
-    @Request() req: AuthenticatedRequest,
-  ): Promise<AuditEntryDto> {
-    const entry = await this.auditService.create({
-      familyId: req.user!.familyId,
-      guardianId: dto.guardianId ?? req.user!.sub,
-      action: dto.action,
-      entity: dto.entity,
-      entityId: dto.entityId,
-      details: dto.details,
-    });
-    return this.toDto(entry);
-  }
-
   private toDto(entry: any): AuditEntryDto {
     return {
       id: entry.id,

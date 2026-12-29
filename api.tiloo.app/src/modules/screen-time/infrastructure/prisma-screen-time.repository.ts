@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 import type {
   TimeGrantRepository,
@@ -15,12 +15,15 @@ import type {
 export class PrismaTimeGrantRepository implements TimeGrantRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findByChild(childId: string): Promise<TimeGrant[]> {
-    const records = await this.prisma.timeGrant.findMany({ where: { childId } });
+  async findByChild(childId: string, familyId: string): Promise<TimeGrant[]> {
+    const records = await this.prisma.timeGrant.findMany({
+      where: { childId, child: { familyId } },
+    });
     return records.map((record) => this.mapToDomain(record));
   }
 
-  async create(data: CreateTimeGrantInput): Promise<TimeGrant> {
+  async create(data: CreateTimeGrantInput, familyId: string): Promise<TimeGrant> {
+    await this.assertChildBelongsToFamily(data.childId, familyId);
     const record = await this.prisma.timeGrant.create({
       data: {
         childId: data.childId,
@@ -32,20 +35,33 @@ export class PrismaTimeGrantRepository implements TimeGrantRepository {
     return this.mapToDomain(record);
   }
 
-  async update(args: { where: { id: string }; data: UpdateTimeGrantInput }): Promise<TimeGrant> {
-    const record = await this.prisma.timeGrant.update({
-      where: { id: args.where.id },
+  async update(id: string, data: UpdateTimeGrantInput, familyId: string): Promise<TimeGrant> {
+    const result = await this.prisma.timeGrant.updateMany({
+      where: { id, child: { familyId } },
       data: {
-        minutes: args.data.minutes ?? undefined,
-        expiresAt: args.data.expiresAt ?? undefined,
-        isUsed: args.data.isUsed ?? undefined,
+        minutes: data.minutes ?? undefined,
+        expiresAt: data.expiresAt ?? undefined,
+        isUsed: data.isUsed ?? undefined,
       },
     });
+    if (result.count === 0) throw new NotFoundException('Time grant not found');
+    const record = await this.prisma.timeGrant.findUniqueOrThrow({ where: { id } });
     return this.mapToDomain(record);
   }
 
-  async delete(id: string): Promise<void> {
-    await this.prisma.timeGrant.delete({ where: { id } });
+  async delete(id: string, familyId: string): Promise<void> {
+    const result = await this.prisma.timeGrant.deleteMany({
+      where: { id, child: { familyId } },
+    });
+    if (result.count === 0) throw new NotFoundException('Time grant not found');
+  }
+
+  private async assertChildBelongsToFamily(childId: string, familyId: string): Promise<void> {
+    const child = await this.prisma.child.findFirst({
+      where: { id: childId, familyId },
+      select: { id: true },
+    });
+    if (!child) throw new NotFoundException('Child not found');
   }
 
   private mapToDomain(record: any): TimeGrant {
@@ -65,17 +81,25 @@ export class PrismaTimeGrantRepository implements TimeGrantRepository {
 export class PrismaUsageSessionRepository implements UsageSessionRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findByChild(childId: string): Promise<UsageSession[]> {
-    const records = await this.prisma.usageSession.findMany({ where: { childId } });
+  async findByChild(childId: string, familyId: string): Promise<UsageSession[]> {
+    const records = await this.prisma.usageSession.findMany({
+      where: { childId, child: { familyId } },
+    });
     return records.map((record) => this.mapToDomain(record));
   }
 
-  async findByDevice(deviceId: string): Promise<UsageSession[]> {
-    const records = await this.prisma.usageSession.findMany({ where: { deviceId } });
+  async findByDevice(deviceId: string, familyId: string): Promise<UsageSession[]> {
+    const records = await this.prisma.usageSession.findMany({
+      where: { deviceId, device: { familyId }, child: { familyId } },
+    });
     return records.map((record) => this.mapToDomain(record));
   }
 
-  async create(data: CreateUsageSessionInput): Promise<UsageSession> {
+  async create(data: CreateUsageSessionInput, familyId: string): Promise<UsageSession> {
+    await Promise.all([
+      this.assertChildBelongsToFamily(data.childId, familyId),
+      this.assertDeviceBelongsToFamily(data.deviceId, familyId),
+    ]);
     const record = await this.prisma.usageSession.create({
       data: {
         childId: data.childId,
@@ -111,5 +135,21 @@ export class PrismaUsageSessionRepository implements UsageSessionRepository {
       duration: record.duration,
       createdAt: record.createdAt,
     };
+  }
+
+  private async assertChildBelongsToFamily(childId: string, familyId: string): Promise<void> {
+    const child = await this.prisma.child.findFirst({
+      where: { id: childId, familyId },
+      select: { id: true },
+    });
+    if (!child) throw new NotFoundException('Child not found');
+  }
+
+  private async assertDeviceBelongsToFamily(deviceId: string, familyId: string): Promise<void> {
+    const device = await this.prisma.device.findFirst({
+      where: { id: deviceId, familyId },
+      select: { id: true },
+    });
+    if (!device) throw new NotFoundException('Device not found');
   }
 }

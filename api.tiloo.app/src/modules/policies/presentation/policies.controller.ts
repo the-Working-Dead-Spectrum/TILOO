@@ -1,17 +1,22 @@
 import {
   Controller,
+  ConflictException,
   Get,
+  Post,
   Put,
   Body,
   Param,
   UseGuards,
   Request,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { PolicyService } from '../application/policy.service.js';
-import { PolicyDto, UpdatePolicyDto } from './dtos/policy.dto.js';
+import { PolicyDto, UpdatePolicyRequestDto } from './dtos/policy.dto.js';
 import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
 import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
+import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
 
 @ApiTags('policies')
 @Controller('api/v1/children/:childId/policy')
@@ -28,6 +33,16 @@ export class PoliciesController {
     return this.toDto(policy);
   }
 
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  async create(
+    @Param('childId') childId: string,
+    @Request() req: AuthenticatedRequest,
+  ): Promise<PolicyDto> {
+    const policy = await this.policyService.createPolicy(childId, req.user!.familyId);
+    return this.toDto(policy);
+  }
+
   @Put()
   @ApiOperation({ summary: 'Update policy with optimistic locking' })
   @ApiResponse({ status: 200, type: PolicyDto })
@@ -35,11 +50,14 @@ export class PoliciesController {
   async update(
     @Param('childId') childId: string,
     @Request() req: AuthenticatedRequest,
-    @Body() body: { version: number } & UpdatePolicyDto,
+    @Body(new ValidationPipe()) body: UpdatePolicyRequestDto,
   ): Promise<PolicyDto> {
-    const current = await this.policyService.getCurrentByChild(childId, req.user!.familyId);
+    const current = await this.policyService.getLatestByChild(childId, req.user!.familyId);
     if (body.version !== current.version) {
-      throw new Error('Version mismatch');
+      throw new ConflictException('Policy version conflict - policy was modified by another user');
+    }
+    if (current.status !== 'DRAFT') {
+      throw new ConflictException('Published policies cannot be changed');
     }
     const updated = await this.policyService.updatePolicy(
       current.id,

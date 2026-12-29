@@ -1,7 +1,7 @@
 import { setActivePinia, createPinia } from 'pinia';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useAuthStore } from '~/stores/auth';
-import { authApi, setIdToken, getIdToken, ApiError } from '~/utils/api';
+import { authApi, setIdToken, getIdToken, setMfaProof, ApiError } from '~/utils/api';
 import {
   getAuth,
   signInWithEmailAndPassword,
@@ -11,8 +11,9 @@ import {
 
 // --- Module mocks (hoisted by vitest) ---
 vi.mock('~/utils/api', () => ({
-  authApi: { sync: vi.fn(), logout: vi.fn() },
+  authApi: { sync: vi.fn(), profile: vi.fn(), logout: vi.fn() },
   setIdToken: vi.fn(),
+  setMfaProof: vi.fn(),
   getIdToken: vi.fn(() => null),
   ApiError: class ApiError extends Error {
     status: number;
@@ -96,6 +97,7 @@ describe('useAuthStore', () => {
     expect(store.isAuthenticated).toBe(false);
     expect(store.error).toBeNull();
     expect(setIdToken).toHaveBeenCalledWith(null);
+    expect(setMfaProof).toHaveBeenCalledWith(null);
     expect(localStorageMock.removeItem).toHaveBeenCalledWith('id_token');
   });
 
@@ -104,6 +106,9 @@ describe('useAuthStore', () => {
     (authApi.sync as ReturnType<typeof vi.fn>).mockResolvedValue({
       user: { id: 'u1', email: 'parent@example.com', role: 'user', status: 'active', mfaEnabled: false },
       isNewUser: false,
+    });
+    (authApi.profile as ReturnType<typeof vi.fn>).mockResolvedValue({
+      id: 'u1', email: 'parent@example.com', status: 'active', mfaEnabled: false, roles: ['user'],
     });
 
     const store = useAuthStore();
@@ -147,6 +152,9 @@ describe('useAuthStore', () => {
     (authApi.sync as ReturnType<typeof vi.fn>).mockResolvedValue({
       user: { id: 'u2', email: 'google@example.com', role: 'user', status: 'active', mfaEnabled: false },
       isNewUser: true,
+    });
+    (authApi.profile as ReturnType<typeof vi.fn>).mockResolvedValue({
+      id: 'u2', email: 'google@example.com', status: 'active', mfaEnabled: false, roles: ['user'],
     });
 
     const store = useAuthStore();

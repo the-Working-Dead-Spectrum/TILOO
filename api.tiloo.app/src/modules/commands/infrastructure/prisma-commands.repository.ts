@@ -55,7 +55,7 @@ export class PrismaCommandRepository implements CommandRepository {
         deviceId: data.deviceId,
         type: data.type,
         status: 'PENDING',
-        expiresAt: data.expiresAt ?? new Date(),
+        expiresAt: data.expiresAt ?? new Date(Date.now() + 30 * 60 * 1000),
         policyVersion: data.policyVersion ?? null,
       },
     });

@@ -9,25 +9,36 @@ import {
   Delete,
   Param,
   Get,
+  Inject,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from '../application/auth.service.js';
+import { FirebaseAdminService } from '../infrastructure/firebase-admin.service.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
 import { FirebaseAuthGuard } from '../infrastructure/firebase-auth.guard.js';
+import { FirebaseTokenGuard } from '../infrastructure/firebase-token.guard.js';
 import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
+import type { UserAdminRoleRepository } from '../domain/interfaces.js';
 import {
   SyncFirebaseBodyDto,
   SyncFirebaseOutput,
 } from '../application/dto/sync-user.dto.js';
 import { Rfc9457Exception } from '../../../shared/presentation/exceptions/rfc9457.exception.js';
+import { LinkProviderDto, RegisterPushTokenDto } from './dtos/auth.dto.js';
 
 @ApiTags('auth')
 @Controller('api/v1/auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly firebaseAdmin: FirebaseAdminService,
+    @Inject('UserAdminRoleRepository')
+    private readonly userAdminRoleRepository: UserAdminRoleRepository,
+  ) {}
 
   @Post('sync')
-  @UseGuards(FirebaseAuthGuard)
+  @UseGuards(FirebaseTokenGuard)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Synchronise a Firebase user with TILOO' })
@@ -93,6 +104,23 @@ export class AuthController {
     });
   }
 
+  @Get('profile')
+  @UseGuards(FirebaseAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get the authenticated user profile and admin roles' })
+  async getProfile(@Request() req: AuthenticatedRequest) {
+    const user = await this.authService.getUser(req.user!.sub);
+    const roles = await this.userAdminRoleRepository.findRolesByUserId(user.id);
+    return {
+      id: user.id,
+      email: user.email,
+      familyId: user.familyId,
+      status: user.status,
+      mfaEnabled: user.mfaEnabled,
+      roles,
+    };
+  }
+
   @Get('providers')
   @UseGuards(FirebaseAuthGuard)
   @ApiBearerAuth()
@@ -110,11 +138,7 @@ export class AuthController {
   @ApiResponse({ status: 201, description: 'Fournisseur lié' })
   async linkProvider(
     @Request() req: AuthenticatedRequest,
-    @Body(new ValidationPipe()) dto: {
-      provider: 'password' | 'google.com';
-      providerUid: string;
-      email?: string;
-    },
+    @Body(new ValidationPipe()) dto: LinkProviderDto,
   ) {
     return this.authService.linkProvider({
       userId: req.user!.sub,
@@ -147,7 +171,9 @@ export class AuthController {
   @ApiOperation({ summary: 'Révoquer la session courante' })
   @ApiResponse({ status: 200, description: 'Session révoquée' })
   async logout(@Request() req: AuthenticatedRequest) {
-    return this.authService.revokeAllSessions(req.user!.sub);
+    const firebaseUid = req.user?.firebaseUid;
+    if (!firebaseUid) throw new UnauthorizedException('Firebase identity is missing');
+    await this.firebaseAdmin.revokeRefreshTokens(firebaseUid);
   }
 }
 
@@ -164,11 +190,7 @@ export class PushTokenController {
   @ApiResponse({ status: 201, description: 'Token FCM enregistré' })
   async registerPushToken(
     @Request() req: AuthenticatedRequest,
-    @Body(new ValidationPipe()) dto: {
-      fcmToken: string;
-      platform: 'android' | 'ios' | 'web';
-      deviceId?: string;
-    },
+    @Body(new ValidationPipe()) dto: RegisterPushTokenDto,
   ) {
     return this.authService.registerPushToken({
       userId: req.user!.sub,
@@ -185,8 +207,9 @@ export class PushTokenController {
   @ApiOperation({ summary: 'Révoquer un token FCM' })
   @ApiResponse({ status: 200, description: 'Token FCM révoqué' })
   async revokePushToken(
+    @Request() req: AuthenticatedRequest,
     @Param('fcmToken') fcmToken: string,
   ) {
-    return this.authService.revokePushToken(fcmToken);
+    return this.authService.revokePushToken(req.user!.sub, fcmToken);
   }
 }

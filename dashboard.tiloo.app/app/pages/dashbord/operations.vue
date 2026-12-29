@@ -249,6 +249,7 @@
 </template>
 
 <script setup lang="ts">
+import { onMounted } from 'vue';
 import { useDashboardStore } from '~/stores/dashboard';
 import HealthItem from '~/components/operations/HealthItem.vue';
 import SyncItem from '~/components/operations/SyncItem.vue';
@@ -259,6 +260,18 @@ import DeviceVersionItem from '~/components/operations/DeviceVersionItem.vue';
 import CompatibleDeviceItem from '~/components/operations/CompatibleDeviceItem.vue';
 
 const dashboardStore = useDashboardStore();
+
+onMounted(() => {
+  void Promise.allSettled([
+    dashboardStore.fetchHealthStatus(),
+    dashboardStore.fetchSyncStatus(),
+    dashboardStore.fetchNotificationStatus(),
+    dashboardStore.fetchBackups(),
+    dashboardStore.fetchRestoreTests(),
+    dashboardStore.fetchDeviceVersions(),
+    dashboardStore.fetchCompatibleDevices(),
+  ]);
+});
 
 async function fetchHealth() {
   await dashboardStore.fetchHealthStatus();

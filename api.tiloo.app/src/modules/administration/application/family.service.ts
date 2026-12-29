@@ -3,6 +3,7 @@ import type {
   AdminRepository,
   Family,
   AdminFamilyFilter,
+  AdminActor,
 } from '../domain/interfaces.js';
 import {
   FamilyNotFoundException,
@@ -42,6 +43,7 @@ export class FamilyService {
   async suspendFamily(
     familyId: string,
     motif: string,
+    actor: AdminActor,
   ): Promise<void> {
     const family = await this.adminRepository.findFamilyById(familyId);
     if (!family) {
@@ -50,12 +52,13 @@ export class FamilyService {
     if (!motif || motif.trim().length === 0) {
       throw new FamilyMotifRequiredException();
     }
-    await this.adminRepository.suspendFamily(familyId, motif);
+    await this.adminRepository.suspendFamily(familyId, motif, actor);
   }
 
   async reactivateFamily(
     familyId: string,
     motif: string,
+    actor: AdminActor,
   ): Promise<void> {
     const family = await this.adminRepository.findFamilyById(familyId);
     if (!family) {
@@ -64,16 +67,17 @@ export class FamilyService {
     if (!motif || motif.trim().length === 0) {
       throw new FamilyMotifRequiredException();
     }
-    await this.adminRepository.reactivateFamily(familyId, motif);
+    await this.adminRepository.reactivateFamily(familyId, motif, actor);
   }
 
   async revokeDevice(
     deviceId: string,
     motif: string,
+    actor: AdminActor,
   ): Promise<void> {
     if (!motif || motif.trim().length === 0) {
       throw new FamilyMotifRequiredException();
     }
-    await this.adminRepository.revokeDevice(deviceId, motif);
+    await this.adminRepository.revokeDevice(deviceId, motif, actor);
   }
 }

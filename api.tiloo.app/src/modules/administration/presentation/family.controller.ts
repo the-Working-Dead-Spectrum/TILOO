@@ -6,6 +6,7 @@ import {
   Param,
   Body,
   UseGuards,
+  Request,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { FamilyService } from '../application/family.service.js';
@@ -21,6 +22,7 @@ import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.g
 import { PermissionsGuard } from '../guards/permissions.guard.js';
 import { RequirePermission } from '../guards/require-permission.decorator.js';
 import { ADMIN_PERMISSIONS } from '../common/permissions.js';
+import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
 
 @ApiTags('admin - familles et appareils')
 @Controller('api/v1/admin/families')
@@ -39,8 +41,8 @@ export class FamilyController {
     return this.familyService.searchFamilies({
       search: filter.search,
       isSuspended: filter.isSuspended,
-      limit: filter.limit ? parseInt(filter.limit, 10) : undefined,
-      offset: filter.offset ? parseInt(filter.offset, 10) : undefined,
+      limit: filter.limit,
+      offset: filter.offset,
     });
   }
 
@@ -62,8 +64,13 @@ export class FamilyController {
   async suspend(
     @Param('familyId') familyId: string,
     @Body(new ValidationPipe()) dto: SuspendFamilyDto,
+    @Request() req: AuthenticatedRequest,
   ): Promise<void> {
-    await this.familyService.suspendFamily(familyId, dto.motif);
+    await this.familyService.suspendFamily(familyId, dto.motif, {
+      userId: req.user!.sub,
+      email: req.user!.email,
+      ip: req.ip,
+    });
   }
 
   @Patch(':familyId/reactivate')
@@ -73,8 +80,13 @@ export class FamilyController {
   async reactivate(
     @Param('familyId') familyId: string,
     @Body(new ValidationPipe()) dto: ReactivateFamilyDto,
+    @Request() req: AuthenticatedRequest,
   ): Promise<void> {
-    await this.familyService.reactivateFamily(familyId, dto.motif);
+    await this.familyService.reactivateFamily(familyId, dto.motif, {
+      userId: req.user!.sub,
+      email: req.user!.email,
+      ip: req.ip,
+    });
   }
 
   @Patch('devices/:deviceId/revoke')
@@ -84,7 +96,12 @@ export class FamilyController {
   async revokeDevice(
     @Param('deviceId') deviceId: string,
     @Body(new ValidationPipe()) dto: RevokeDeviceDto,
+    @Request() req: AuthenticatedRequest,
   ): Promise<void> {
-    await this.familyService.revokeDevice(deviceId, dto.motif);
+    await this.familyService.revokeDevice(deviceId, dto.motif, {
+      userId: req.user!.sub,
+      email: req.user!.email,
+      ip: req.ip,
+    });
   }
 }

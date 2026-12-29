@@ -9,5 +9,7 @@ export interface AuthenticatedRequest extends Request {
     role: string;
     familyId: string;
     type?: string;
+    mfaEnabled?: boolean;
   };
+  adminAccess?: boolean;
 }
