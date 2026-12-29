@@ -2,7 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { AppModule } from './app.module.js';
 import { Rfc9457ExceptionFilter } from './shared/presentation/exceptions/rfc9457.exception.filter.js';
 
@@ -42,6 +42,7 @@ export async function bootstrap() {
 }
 
 // Only start the server when this file is run directly, not when imported in tests
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+const stripJs = (path: string) => path.replace(/\.js$/, '');
+if (process.argv[1] && stripJs(fileURLToPath(import.meta.url)) === stripJs(process.argv[1])) {
   await bootstrap();
 }

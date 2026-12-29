@@ -214,7 +214,7 @@ async function loadContents() {
   error.value = null;
   try {
     contents.value = await dashboardApi.getEducationContents();
-  } catch (err: Error) {
+  } catch (err: any) {
     error.value = err.message || 'Erreur lors du chargement';
   } finally {
     loading.value = false;
@@ -228,7 +228,7 @@ async function handleCreate() {
     showCreateDialog.value = false;
     form.value = { title: '', category: '', ageBand: '', language: '', url: '', rightsProof: '' };
     await loadContents();
-  } catch (err: Error) {
+  } catch (err: any) {
     error.value = err.message || 'Erreur lors de la création';
   } finally {
     createLoading.value = false;
@@ -239,7 +239,7 @@ async function handlePublish(contentId: string) {
   try {
     await dashboardApi.publishEducationContent(contentId);
     await loadContents();
-  } catch (err: Error) {
+  } catch (err: any) {
     error.value = err.message || 'Erreur lors de la publication';
   }
 }
@@ -248,7 +248,7 @@ async function handleWithdraw(contentId: string) {
   try {
     await dashboardApi.withdrawEducationContent(contentId);
     await loadContents();
-  } catch (err: Error) {
+  } catch (err: any) {
     error.value = err.message || 'Erreur lors du retrait';
   }
 }

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsString,
   IsOptional,
@@ -159,6 +159,7 @@ export class FamilySearchFilterDto {
 
   @ApiPropertyOptional()
   @IsOptional()
+  @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
   @IsBoolean()
   isSuspended?: boolean;
 
@@ -531,7 +532,7 @@ export class SiteReportFilterDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsEnum(['propose', 'signale', 'retire'])
+  @IsEnum(['ouvert', 'traite', 'rejete'])
   status?: string;
 }
 
@@ -820,11 +821,6 @@ export class UpdateComplianceRequestDto {
   @IsOptional()
   @IsEnum(['pending', 'in_progress', 'completed', 'rejected'])
   status?: 'pending' | 'in_progress' | 'completed' | 'rejected';
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsBoolean()
-  identityVerified?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()

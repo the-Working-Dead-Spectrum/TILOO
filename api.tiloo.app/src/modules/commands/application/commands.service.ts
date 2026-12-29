@@ -46,6 +46,9 @@ export class CommandsService {
     if (!command) {
       throw new NotFoundException('Command not found');
     }
+    if (command.deviceId !== deviceId) {
+      throw new NotFoundException('Command not found');
+    }
     const existing = await this.commandAckRepository.findByCommandAndDevice(commandId, deviceId);
     if (existing) {
       throw new ConflictException('Command already acknowledged');

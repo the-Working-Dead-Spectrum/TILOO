@@ -6,10 +6,10 @@
       </div>
       <h1 class="font-headline text-headline-lg text-on-surface mb-gutter-sm">Accès réservé au staff</h1>
       <p class="font-body text-body-md text-on-surface-variant mb-gutter-md">
-        Votre compte n\u2019a pas de r\u00f4le administrateur TILOO.
+        Votre compte n’a pas de rôle administrateur TILOO.
       </p>
       <p class="font-body text-body-md text-on-surface-variant mb-gutter-lg">
-        Si vous êtes un parent, rendez-vous sur l\u2019application parent :
+        Si vous êtes un parent, rendez-vous sur l’application parent :
       </p>
       <a
         href="http://localhost:3002"

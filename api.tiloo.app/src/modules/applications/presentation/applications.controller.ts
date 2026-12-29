@@ -20,11 +20,12 @@ import {
 } from './dtos/application.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
 import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
+import { FamilyGuard } from '../../identity/infrastructure/family.guard.js';
 import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
 
 @ApiTags('applications')
 @Controller('api/v1/children/:childId/apps')
-@UseGuards(FirebaseAuthGuard)
+@UseGuards(FirebaseAuthGuard, FamilyGuard)
 @ApiBearerAuth()
 export class ApplicationsController {
   constructor(private readonly applicationService: ApplicationService) {}
@@ -102,7 +103,7 @@ export class ApplicationsController {
 
 @ApiTags('devices')
 @Controller('api/v1/devices/:deviceId/apps')
-@UseGuards(FirebaseAuthGuard)
+@UseGuards(FirebaseAuthGuard, FamilyGuard)
 @ApiBearerAuth()
 export class DeviceAppsController {
   constructor(private readonly applicationService: ApplicationService) {}

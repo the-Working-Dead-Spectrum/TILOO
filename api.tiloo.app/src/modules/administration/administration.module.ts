@@ -89,6 +89,7 @@ import { PrismaOperationsRepository } from './infrastructure/prisma-operations.r
     OperationsService,
     AdminPermissionService,
     MfaService,
+    MfaProofService,
     PermissionsGuard,
   ],
 })

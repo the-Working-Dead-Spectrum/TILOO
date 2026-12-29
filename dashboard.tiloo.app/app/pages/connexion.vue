@@ -205,7 +205,7 @@ async function handleLogin() {
   try {
     await authStore.login(loginForm.value.email, loginForm.value.password);
     await navigateTo('/dashbord/decision');
-  } catch (err: Error) {
+  } catch (err: any) {
     if (err instanceof Error) {
       authError.value = err.message || 'Une erreur est survenue lors de la connexion.';
     } else {
@@ -219,7 +219,7 @@ async function loginWithGoogle() {
   try {
     await authStore.loginWithGoogle();
     await navigateTo('/dashbord/decision');
-  } catch (err: Error) {
+  } catch (err: any) {
     if (err instanceof Error) {
       authError.value = err.message || 'Une erreur est survenue lors de la connexion avec Google.';
     } else {

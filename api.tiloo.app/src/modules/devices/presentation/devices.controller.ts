@@ -13,11 +13,12 @@ import { DeviceService } from '../application/device.service.js';
 import { DeviceDto, CreateDeviceDto } from './dtos/device.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
 import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
+import { FamilyGuard } from '../../identity/infrastructure/family.guard.js';
 import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
 
 @ApiTags('devices')
 @Controller('api/v1/devices')
-@UseGuards(FirebaseAuthGuard)
+@UseGuards(FirebaseAuthGuard, FamilyGuard)
 @ApiBearerAuth()
 export class DevicesController {
   constructor(private readonly deviceService: DeviceService) {}

@@ -170,5 +170,7 @@ export class UpdateContentProgressDto {
   progress: number;
 
   @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
   completedAt?: Date;
 }

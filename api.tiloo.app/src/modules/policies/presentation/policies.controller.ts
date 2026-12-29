@@ -15,12 +15,13 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagg
 import { PolicyService } from '../application/policy.service.js';
 import { PolicyDto, UpdatePolicyRequestDto } from './dtos/policy.dto.js';
 import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
+import { FamilyGuard } from '../../identity/infrastructure/family.guard.js';
 import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
 
 @ApiTags('policies')
 @Controller('api/v1/children/:childId/policy')
-@UseGuards(FirebaseAuthGuard)
+@UseGuards(FirebaseAuthGuard, FamilyGuard)
 @ApiBearerAuth()
 export class PoliciesController {
   constructor(private readonly policyService: PolicyService) {}

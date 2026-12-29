@@ -82,7 +82,6 @@ export class ComplianceController {
   ): Promise<ComplianceRequestDto> {
     return this.complianceService.updateRequest(requestId, {
       status: dto.status,
-      identityVerified: dto.identityVerified,
       executedAt: dto.executedAt ? new Date(dto.executedAt) : undefined,
       proofOfExecution: dto.proofOfExecution,
     });
@@ -136,7 +135,7 @@ export class ComplianceController {
   @Post('incidents')
   @ApiOperation({ summary: 'Enregistrer un incident' })
   @ApiResponse({ status: 201, type: IncidentDto })
-  @RequirePermission(ADMIN_PERMISSIONS.COMPLIANCE_INCIDENTS_READ)
+  @RequirePermission(ADMIN_PERMISSIONS.COMPLIANCE_INCIDENTS_WRITE)
   async createIncident(
     @Body(new ValidationPipe()) dto: CreateIncidentDto,
   ): Promise<IncidentDto> {
