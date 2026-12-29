@@ -20,11 +20,12 @@ import {
 } from './dtos/screen-time.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
 import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
+import { FamilyGuard } from '../../identity/infrastructure/family.guard.js';
 import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
 
 @ApiTags('screen-time')
 @Controller('api/v1/children/:childId/screen-time')
-@UseGuards(FirebaseAuthGuard)
+@UseGuards(FirebaseAuthGuard, FamilyGuard)
 @ApiBearerAuth()
 export class ScreenTimeController {
   constructor(private readonly screenTimeService: ScreenTimeService) {}

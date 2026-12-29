@@ -73,6 +73,7 @@
 import { ref, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
 import { authApi, setMfaProof, ApiError } from '~/utils/api';
+import QRCode from 'qrcode';
 
 const authStore = useAuthStore();
 
@@ -119,7 +120,7 @@ onMounted(async () => {
 
     if (!mfaEnabled.value) {
       const setupRes = await authApi.mfaSetup();
-      qrCodeUrl.value = setupRes.qrCodeUrl;
+      qrCodeUrl.value = await QRCode.toDataURL(setupRes.qrCodeUrl);
       secret.value = setupRes.secret;
     }
   } catch (e) {

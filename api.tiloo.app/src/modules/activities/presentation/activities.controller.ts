@@ -12,11 +12,12 @@ import { ActivitiesService } from '../application/activities.service.js';
 import { ActivityDto, CreateActivityDto } from './dtos/activities.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
 import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
+import { FamilyGuard } from '../../identity/infrastructure/family.guard.js';
 import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
 
 @ApiTags('activities')
 @Controller('api/v1/activities')
-@UseGuards(FirebaseAuthGuard)
+@UseGuards(FirebaseAuthGuard, FamilyGuard)
 @ApiBearerAuth()
 export class ActivitiesController {
   constructor(private readonly activitiesService: ActivitiesService) {}

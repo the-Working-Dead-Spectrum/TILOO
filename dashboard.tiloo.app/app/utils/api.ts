@@ -42,6 +42,11 @@ function getApiConfig(): { base: string; version: string } {
 let idToken: string | null = null;
 let mfaProof: string | null = null;
 let mfaProofExpiresAt: number | null = null;
+let tokenProvider: (() => Promise<string | undefined>) | null = null;
+
+export function setTokenProvider(provider: () => Promise<string | undefined>) {
+  tokenProvider = provider;
+}
 
 interface ApiRequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
@@ -101,6 +106,10 @@ async function apiRequest<T>(
   if (requestOptions.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
+
+  // Firebase renouvelle le jeton s'il a expiré
+  const freshToken = await tokenProvider?.();
+  if (freshToken) idToken = freshToken;
 
   // Inject Firebase ID Token as Bearer for authenticated endpoints
   if (idToken) {
@@ -195,7 +204,7 @@ export const dashboardApi = {
   withdrawEducationContent: (contentId: string) => apiRequest<EducationContentDto>(`/admin/education/${encodeURIComponent(contentId)}/withdraw`, { method: 'POST' }),
 
   // Familles
-  searchFamilies: (search: string) => apiRequest<FamilyDto[]>('/admin/families', { method: 'GET', params: { search } }),
+  searchFamilies: (search: string) => apiRequest<FamilyDto[]>('/admin/families', { method: 'GET', params: { search: search.trim() || undefined } }),
   suspendFamily: (familyId: string) => apiRequest<void>(`/admin/families/${encodeURIComponent(familyId)}/suspend`, { method: 'PATCH', body: JSON.stringify({ motif: 'Suspension administrateur' }), allowEmptyResponse: true }),
   reactivateFamily: (familyId: string) => apiRequest<void>(`/admin/families/${encodeURIComponent(familyId)}/reactivate`, { method: 'PATCH', body: JSON.stringify({ motif: 'Réactivation administrateur' }), allowEmptyResponse: true }),
 

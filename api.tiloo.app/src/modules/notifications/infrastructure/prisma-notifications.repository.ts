@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 import type {
   NotificationRepository,
@@ -38,6 +38,13 @@ export class PrismaNotificationRepository implements NotificationRepository {
       if (!guardian) {
         throw new Error('Guardian not found or does not belong to this family');
       }
+    }
+    if (data.familyId && data.deviceId) {
+      const owned = await this.prisma.device.findFirst({
+        where: { id: data.deviceId, familyId: data.familyId },
+        select: { id: true },
+      });
+      if (!owned) throw new NotFoundException('Device not found');
     }
     const record = await this.prisma.notification.create({
       data: {

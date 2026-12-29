@@ -135,7 +135,7 @@ async function searchFamilies() {
   error.value = null;
   try {
     families.value = await dashboardApi.searchFamilies(searchQuery.value);
-  } catch (err: Error) {
+  } catch (err: any) {
     error.value = err.message || 'Erreur lors de la recherche';
   } finally {
     loading.value = false;
@@ -146,7 +146,7 @@ async function handleSuspend(familyId: string) {
   try {
     await dashboardApi.suspendFamily(familyId);
     await searchFamilies();
-  } catch (err: Error) {
+  } catch (err: any) {
     error.value = err.message || 'Erreur lors de la suspension';
   }
 }
@@ -155,7 +155,7 @@ async function handleReactivate(familyId: string) {
   try {
     await dashboardApi.reactivateFamily(familyId);
     await searchFamilies();
-  } catch (err: Error) {
+  } catch (err: any) {
     error.value = err.message || 'Erreur lors de la réactivation';
   }
 }

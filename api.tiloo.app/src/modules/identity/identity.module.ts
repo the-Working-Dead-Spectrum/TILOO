@@ -1,6 +1,6 @@
 import { Module, Global } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { AuthController } from './presentation/auth.controller.js';
+import { AuthController, PushTokenController } from './presentation/auth.controller.js';
 import { AuthService } from './application/auth.service.js';
 import { PrismaUserRepository } from './infrastructure/prisma-user.repository.js';
 import { PrismaAuthProviderRepository } from './infrastructure/prisma-auth-provider.repository.js';
@@ -20,7 +20,7 @@ import { PrismaService } from '../../shared/infrastructure/database/prisma.servi
 @Global()
 @Module({
   imports: [ConfigModule, FirebaseAdminModule],
-  controllers: [AuthController],
+  controllers: [AuthController, PushTokenController],
   providers: [
     PrismaService,
     AuthService,
