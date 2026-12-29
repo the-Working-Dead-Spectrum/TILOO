@@ -6,6 +6,7 @@ import type {
   CreateTeamMemberInput,
   UpdateTeamMemberInput,
 } from '../domain/interfaces.js';
+import type { UserRepository } from '../../identity/domain/interfaces.js';
 import {
   AdminNotFoundException,
   InactiveAdminException,
@@ -15,6 +16,7 @@ import {
 export class TeamService {
   constructor(
     @Inject('TeamRepository') private readonly teamRepository: TeamRepository,
+    @Inject('UserRepository') private readonly userRepository: UserRepository,
   ) {}
 
   async listMembers(filters: TeamFilter): Promise<TeamMember[]> {
@@ -53,7 +55,13 @@ export class TeamService {
     if (!existing.isActive) {
       throw new InactiveAdminException();
     }
+    // Deactivate on both the admin table and the Guardian table
+    // so that login (which reads Guardian) also reflects the deactivation.
     await this.teamRepository.deactivate(id);
+    await this.userRepository.update({
+      where: { id },
+      data: { status: 'suspended' },
+    });
     await this.teamRepository.revokeAllSessions(id);
   }
 
@@ -63,5 +71,9 @@ export class TeamService {
       throw new AdminNotFoundException('Administrateur', id);
     }
     await this.teamRepository.reactivate(id);
+    await this.userRepository.update({
+      where: { id },
+      data: { status: 'active' },
+    });
   }
 }

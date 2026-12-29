@@ -258,6 +258,30 @@ export class MfaVerifyDto {
   token: string;
 }
 
+export class MfaVerifyTokenDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  token: string;
+
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  secret: string;
+}
+
+export class MfaEnableDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  secret: string;
+
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  token: string;
+}
+
 // ============================================================================
 // Dashboard DTOs
 // ============================================================================
@@ -492,6 +516,18 @@ export class SiteFilterDto {
   category?: string;
 }
 
+export class SiteReportFilterDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  siteId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsEnum(['propose', 'signale', 'retire'])
+  status?: string;
+}
+
 export class CreateSiteDto {
   @ApiProperty()
   @IsString()
@@ -691,6 +727,14 @@ export class CreateTicketResponseDto {
   @IsString()
   @IsNotEmpty()
   message: string;
+}
+
+export class AssignTicketDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @IsUUID()
+  assigneeId: string;
 }
 
 // ============================================================================

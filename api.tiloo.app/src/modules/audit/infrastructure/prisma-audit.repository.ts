@@ -6,9 +6,9 @@ import type { AuditRepository, AuditEntry, AuditFilter, CreateAuditEntryInput } 
 export class PrismaAuditRepository implements AuditRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(filters: AuditFilter): Promise<AuditEntry[]> {
-    const where: Record<string, unknown> = {};
-    if (filters.familyId) where.familyId = filters.familyId;
+  async findAll(filters: AuditFilter, familyId: string): Promise<AuditEntry[]> {
+    // Enforce familyId ownership: a guardian can only see audit entries for their own family
+    const where: Record<string, unknown> = { familyId };
     if (filters.guardianId) where.guardianId = filters.guardianId;
     if (filters.action) where.action = filters.action;
 

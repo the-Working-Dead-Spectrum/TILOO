@@ -33,8 +33,8 @@ export class DevicesController {
   @Get(':deviceId')
   @ApiOperation({ summary: 'Get device by ID' })
   @ApiResponse({ status: 200, type: DeviceDto })
-  async getById(@Param('deviceId') deviceId: string): Promise<DeviceDto> {
-    const device = await this.deviceService.getById(deviceId);
+  async getById(@Param('deviceId') deviceId: string, @Request() req: AuthenticatedRequest): Promise<DeviceDto> {
+    const device = await this.deviceService.getById(deviceId, req.user!.familyId);
     return this.toDto(device);
   }
 
@@ -56,8 +56,8 @@ export class DevicesController {
   @Delete(':deviceId')
   @ApiOperation({ summary: 'Unregister device' })
   @ApiResponse({ status: 200, description: 'Device unregistered' })
-  async remove(@Param('deviceId') deviceId: string): Promise<void> {
-    await this.deviceService.remove(deviceId);
+  async remove(@Param('deviceId') deviceId: string, @Request() req: AuthenticatedRequest): Promise<void> {
+    await this.deviceService.remove(deviceId, req.user!.familyId);
   }
 
   private toDto(device: any): DeviceDto {

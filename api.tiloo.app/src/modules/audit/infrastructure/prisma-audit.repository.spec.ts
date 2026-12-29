@@ -39,7 +39,7 @@ describe('PrismaAuditRepository', () => {
       ];
       mockPrismaAuditLog.findMany.mockResolvedValue(records);
 
-      const result = await repository.findAll({ familyId: 'fam-1' });
+      const result = await repository.findAll({ familyId: 'fam-1' }, 'fam-1');
 
       expect(mockPrismaAuditLog.findMany).toHaveBeenCalledWith({
         where: { familyId: 'fam-1' },
@@ -55,10 +55,10 @@ describe('PrismaAuditRepository', () => {
     it('should apply guardianId and action filters', async () => {
       mockPrismaAuditLog.findMany.mockResolvedValue([]);
 
-      await repository.findAll({ guardianId: 'guard-1', action: 'LOGIN', limit: 10, offset: 5 });
+      await repository.findAll({ guardianId: 'guard-1', action: 'LOGIN', limit: 10, offset: 5 }, 'fam-1');
 
       expect(mockPrismaAuditLog.findMany).toHaveBeenCalledWith({
-        where: { guardianId: 'guard-1', action: 'LOGIN' },
+        where: { familyId: 'fam-1', guardianId: 'guard-1', action: 'LOGIN' },
         orderBy: { createdAt: 'desc' },
         take: 10,
         skip: 5,
@@ -68,7 +68,7 @@ describe('PrismaAuditRepository', () => {
     it('should return an empty array when no entries', async () => {
       mockPrismaAuditLog.findMany.mockResolvedValue([]);
 
-      const result = await repository.findAll({ familyId: 'fam-empty' });
+      const result = await repository.findAll({ familyId: 'fam-empty' }, 'fam-empty');
 
       expect(result).toEqual([]);
     });
@@ -86,7 +86,7 @@ describe('PrismaAuditRepository', () => {
       };
       mockPrismaAuditLog.findMany.mockResolvedValue([record]);
 
-      const result = await repository.findAll({});
+      const result = await repository.findAll({}, 'fam-1');
 
       expect(result[0].familyId).toBeUndefined();
       expect(result[0].guardianId).toBeUndefined();

@@ -7,8 +7,8 @@ export class PolicyService {
     @Inject('PolicyRepository') private readonly policyRepository: PolicyRepository,
   ) {}
 
-  async getCurrentByChild(childId: string): Promise<Policy> {
-    const policy = await this.policyRepository.findCurrentByChild(childId);
+  async getCurrentByChild(childId: string, familyId: string): Promise<Policy> {
+    const policy = await this.policyRepository.findCurrentByChild(childId, familyId);
     if (!policy) {
       throw new NotFoundException('No policy found for this child');
     }
@@ -19,12 +19,14 @@ export class PolicyService {
     id: string,
     expectedVersion: number,
     data: { status?: string },
+    familyId: string,
   ): Promise<Policy> {
     try {
       return await this.policyRepository.updateWithOptimisticLock(
         id,
         expectedVersion,
         data,
+        familyId,
       );
     } catch {
       throw new ConflictException('Policy version conflict - policy was modified by another user');

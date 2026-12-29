@@ -25,17 +25,18 @@ export class AuditController {
   @ApiOperation({ summary: 'List audit entries' })
   @ApiResponse({ status: 200, type: [AuditEntryDto] })
   async findAll(
+    @Request() req: AuthenticatedRequest,
     @Query(new ValidationPipe()) filter: AuditFilterDto,
   ): Promise<AuditEntryDto[]> {
     const entries = await this.auditService.findAll({
-      familyId: filter.familyId,
+      familyId: req.user!.familyId,
       guardianId: filter.guardianId,
       action: filter.action,
       startDate: filter.startDate ? new Date(filter.startDate) : undefined,
       endDate: filter.endDate ? new Date(filter.endDate) : undefined,
       limit: filter.limit,
       offset: filter.offset,
-    });
+    }, req.user!.familyId);
     return entries.map((e) => this.toDto(e));
   }
 
@@ -47,7 +48,7 @@ export class AuditController {
     @Request() req: AuthenticatedRequest,
   ): Promise<AuditEntryDto> {
     const entry = await this.auditService.create({
-      familyId: dto.familyId,
+      familyId: req.user!.familyId,
       guardianId: dto.guardianId ?? req.user!.sub,
       action: dto.action,
       entity: dto.entity,

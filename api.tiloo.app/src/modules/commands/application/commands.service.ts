@@ -12,31 +12,40 @@ export class CommandsService {
     @Inject('CommandAckRepository') private readonly commandAckRepository: CommandAckRepository,
   ) {}
 
-  async listByDevice(deviceId: string): Promise<Command[]> {
-    return this.commandRepository.findByDevice(deviceId);
+  async listByFamily(familyId: string): Promise<Command[]> {
+    return this.commandRepository.findByFamily(familyId);
   }
 
-  async getById(id: string): Promise<Command> {
-    const command = await this.commandRepository.findById(id);
+  async listByDevice(deviceId: string, familyId: string): Promise<Command[]> {
+    return this.commandRepository.findByDevice(deviceId, familyId);
+  }
+
+  async getById(id: string, familyId: string): Promise<Command> {
+    const command = await this.commandRepository.findById(id, familyId);
     if (!command) {
       throw new NotFoundException('Command not found');
     }
     return command;
   }
 
-  async create(data: CreateCommandInput): Promise<Command> {
+  async create(data: CreateCommandInput & { familyId?: string }): Promise<Command> {
     return this.commandRepository.create(data);
   }
 
-  async update(id: string, data: UpdateCommandInput): Promise<Command> {
-    const existing = await this.commandRepository.findById(id);
+  async update(id: string, data: UpdateCommandInput, familyId: string): Promise<Command> {
+    const existing = await this.commandRepository.findById(id, familyId);
     if (!existing) {
       throw new NotFoundException('Command not found');
     }
-    return this.commandRepository.update({ where: { id }, data });
+    return this.commandRepository.update({ where: { id }, data }, familyId);
   }
 
-  async acknowledge(commandId: string, deviceId: string): Promise<CommandAck> {
+  async acknowledge(commandId: string, deviceId: string, familyId: string): Promise<CommandAck> {
+    // Verify the command belongs to the family through its device
+    const command = await this.commandRepository.findById(commandId, familyId);
+    if (!command) {
+      throw new NotFoundException('Command not found');
+    }
     const existing = await this.commandAckRepository.findByCommandAndDevice(commandId, deviceId);
     if (existing) {
       throw new ConflictException('Command already acknowledged');

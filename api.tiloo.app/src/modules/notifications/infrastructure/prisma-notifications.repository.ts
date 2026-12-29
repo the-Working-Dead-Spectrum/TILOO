@@ -20,14 +20,25 @@ export class PrismaNotificationRepository implements NotificationRepository {
     return records.map((record) => this.mapToDomain(record));
   }
 
-  async findByDevice(deviceId: string): Promise<Notification[]> {
-    const records = await this.prisma.notification.findMany({
-      where: { deviceId },
-    });
+  async findByDevice(deviceId: string, familyId?: string): Promise<Notification[]> {
+    const where: any = { deviceId };
+    if (familyId) {
+      where.device = { familyId };
+    }
+    const records = await this.prisma.notification.findMany({ where });
     return records.map((record) => this.mapToDomain(record));
   }
 
-  async create(data: CreateNotificationInput): Promise<Notification> {
+  async create(data: CreateNotificationInput & { familyId?: string }): Promise<Notification> {
+    // Verify ownership: guardianId must match the family, or device must belong to the family
+    if (data.familyId && data.guardianId) {
+      const guardian = await this.prisma.guardian.findUnique({
+        where: { id: data.guardianId, familyId: data.familyId },
+      });
+      if (!guardian) {
+        throw new Error('Guardian not found or does not belong to this family');
+      }
+    }
     const record = await this.prisma.notification.create({
       data: {
         guardianId: data.guardianId ?? null,
@@ -40,9 +51,13 @@ export class PrismaNotificationRepository implements NotificationRepository {
     return this.mapToDomain(record);
   }
 
-  async markRead(id: string): Promise<void> {
+  async markRead(id: string, familyId?: string): Promise<void> {
+    const where: any = { id };
+    if (familyId) {
+      where.guardian = { familyId };
+    }
     await this.prisma.notification.update({
-      where: { id },
+      where,
       data: { isRead: true },
     });
   }
@@ -73,7 +88,16 @@ export class PrismaPushTokenRepository implements PushTokenRepository {
     return this.mapToDomain(record);
   }
 
-  async create(data: CreatePushTokenInput): Promise<PushToken> {
+  async create(data: CreatePushTokenInput & { familyId?: string }): Promise<PushToken> {
+    // Verify the device belongs to the family before registering a push token
+    if (data.familyId) {
+      const device = await this.prisma.device.findUnique({
+        where: { id: data.deviceId, familyId: data.familyId },
+      });
+      if (!device) {
+        throw new Error('Device not found or does not belong to this family');
+      }
+    }
     const record = await this.prisma.pushToken.create({
       data: {
         deviceId: data.deviceId,
@@ -83,8 +107,12 @@ export class PrismaPushTokenRepository implements PushTokenRepository {
     return this.mapToDomain(record);
   }
 
-  async delete(deviceId: string): Promise<void> {
-    await this.prisma.pushToken.deleteMany({ where: { deviceId } });
+  async delete(deviceId: string, familyId?: string): Promise<void> {
+    const where: any = { deviceId };
+    if (familyId) {
+      where.device = { familyId };
+    }
+    await this.prisma.pushToken.deleteMany({ where });
   }
 
   private mapToDomain(record: any): PushToken {

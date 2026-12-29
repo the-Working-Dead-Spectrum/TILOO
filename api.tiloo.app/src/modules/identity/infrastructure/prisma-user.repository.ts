@@ -12,11 +12,11 @@ export class PrismaUserRepository implements UserRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findByFirebaseUid(firebaseUid: string): Promise<User | null> {
-    // NOTE: The Prisma Guardian model does not have a firebaseUid field
-    // (schema.prisma cannot be modified in this sub-PR). This lookup
-    // cannot be resolved at the Prisma level and always returns null.
-    // The caller (AuthService.syncFirebase) falls back to findByEmail.
-    return null;
+    const record = await this.prisma.guardian.findUnique({
+      where: { firebaseUid } as any,
+    });
+    if (!record) return null;
+    return this.mapToDomain(record);
   }
 
   async findByEmail(email: string): Promise<User | null> {
@@ -45,6 +45,7 @@ export class PrismaUserRepository implements UserRepository {
     const record = await this.prisma.guardian.create({
       data: {
         email: data.email,
+        firebaseUid: data.firebaseUid ?? null,
         passwordHash: '',
         familyId,
       },
@@ -58,6 +59,7 @@ export class PrismaUserRepository implements UserRepository {
       const record = await tx.guardian.create({
         data: {
           email: data.email,
+          firebaseUid: data.firebaseUid ?? null,
           passwordHash: '',
           familyId: family.id,
         },
@@ -67,17 +69,16 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async linkFirebaseUid(id: string, firebaseUid: string): Promise<User> {
-    // NOTE: Guardian has no firebaseUid field in the Prisma schema, so
-    // there is nothing to update. Fetch and return the existing record.
-    const record = await this.prisma.guardian.findUnique({ where: { id } });
-    if (!record) {
-      throw new Error(`User with id ${id} not found`);
-    }
+    const record = await this.prisma.guardian.update({
+      where: { id },
+      data: { firebaseUid } as any,
+    });
     return this.mapToDomain(record);
   }
 
   async update(args: { where: { id: string }; data: UpdateUserInput }): Promise<User> {
     const updateData: Record<string, any> = {};
+    if (args.data.firebaseUid !== undefined) updateData.firebaseUid = args.data.firebaseUid;
     if (args.data.email !== undefined) updateData.email = args.data.email;
     if (args.data.status !== undefined) updateData.isActive = args.data.status === 'active';
     if (args.data.mfaEnabled !== undefined) updateData.mfaEnabled = args.data.mfaEnabled;
@@ -103,7 +104,7 @@ export class PrismaUserRepository implements UserRepository {
   private mapToDomain(record: any): User {
     return {
       id: record.id,
-      firebaseUid: '', // not present in Prisma Guardian schema (Firebase handles auth)
+      firebaseUid: record.firebaseUid ?? '',
       email: record.email,
       emailVerified: false, // not present in Prisma Guardian schema
       phoneNumber: undefined,

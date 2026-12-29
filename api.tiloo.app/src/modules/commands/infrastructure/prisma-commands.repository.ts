@@ -14,18 +14,42 @@ import type {
 export class PrismaCommandRepository implements CommandRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findByDevice(deviceId: string): Promise<Command[]> {
-    const records = await this.prisma.command.findMany({ where: { deviceId } });
+  async findByFamily(familyId: string): Promise<Command[]> {
+    const records = await this.prisma.command.findMany({
+      where: { device: { familyId } },
+    });
     return records.map((record) => this.mapToDomain(record));
   }
 
-  async findById(id: string): Promise<Command | null> {
-    const record = await this.prisma.command.findUnique({ where: { id } });
+  async findByDevice(deviceId: string, familyId?: string): Promise<Command[]> {
+    const where: any = { deviceId };
+    if (familyId) {
+      where.device = { familyId };
+    }
+    const records = await this.prisma.command.findMany({ where });
+    return records.map((record) => this.mapToDomain(record));
+  }
+
+  async findById(id: string, familyId?: string): Promise<Command | null> {
+    const where: any = { id };
+    if (familyId) {
+      where.device = { familyId };
+    }
+    const record = await this.prisma.command.findUnique({ where });
     if (!record) return null;
     return this.mapToDomain(record);
   }
 
-  async create(data: CreateCommandInput): Promise<Command> {
+  async create(data: CreateCommandInput & { familyId?: string }): Promise<Command> {
+    // Verify the device belongs to the family before creating a command
+    const deviceWhere: any = { id: data.deviceId };
+    if (data.familyId) {
+      deviceWhere.familyId = data.familyId;
+    }
+    const device = await this.prisma.device.findUnique({ where: deviceWhere });
+    if (!device) {
+      throw new Error('Device not found or does not belong to this family');
+    }
     const record = await this.prisma.command.create({
       data: {
         deviceId: data.deviceId,
@@ -38,9 +62,13 @@ export class PrismaCommandRepository implements CommandRepository {
     return this.mapToDomain(record);
   }
 
-  async update(args: { where: { id: string }; data: UpdateCommandInput }): Promise<Command> {
+  async update(args: { where: { id: string }; data: UpdateCommandInput }, familyId?: string): Promise<Command> {
+    const where: any = { id: args.where.id };
+    if (familyId) {
+      where.device = { familyId };
+    }
     const record = await this.prisma.command.update({
-      where: { id: args.where.id },
+      where,
       data: {
         type: args.data.type ?? undefined,
         status: args.data.status ?? undefined,

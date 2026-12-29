@@ -65,7 +65,7 @@ export class PrismaTicketRepository implements TicketRepository {
   }
 
   async update(id: string, data: UpdateTicketInput): Promise<Ticket> {
-    const setParts: string[] = [];
+    const setParts: any[] = [];
 
     const fieldMap: Record<string, string> = {
       title: 'title',
@@ -77,17 +77,18 @@ export class PrismaTicketRepository implements TicketRepository {
     for (const [key, value] of Object.entries(data ?? {})) {
       if (value === undefined) continue;
       const dbField = fieldMap[key] ?? key;
-      setParts.push(`${dbField} = ${JSON.stringify(value)}`);
+      // Valeur paramétrée (pas d'interpolation brute): protection contre l'injection SQL.
+      setParts.push(sql`${sql.raw(dbField)} = ${value}`);
     }
 
     if (data.status === 'resolu') {
-      setParts.push(`resolved_at = NOW()`);
+      setParts.push(sql.raw(`resolved_at = NOW()`));
     }
 
-    setParts.push(`updated_at = NOW()`);
+    setParts.push(sql.raw(`updated_at = NOW()`));
 
     const result = await this.prisma.$queryRaw(sql`
-      UPDATE support_ticket SET ${sql.join(setParts.map((s) => sql.raw(s)), ', ')}
+      UPDATE support_ticket SET ${sql.join(setParts, ', ')}
       WHERE id = ${id}
       RETURNING id, title, description, family_id as "familyId", status,
                 assignee_id as "assigneeId", created_by_id as "createdById",

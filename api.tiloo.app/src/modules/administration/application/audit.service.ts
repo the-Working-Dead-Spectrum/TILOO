@@ -30,4 +30,8 @@ export class AdminAuditService implements AuditService {
   async listLogs(filters: AdminAuditFilter): Promise<AuditLogEntry[]> {
     return this.adminRepository.findAllAuditLogs(filters);
   }
+
+  async purgeOldLogs(cutoffDate: Date): Promise<{ deletedCount: number }> {
+    return this.adminRepository.purgeOlderThanAuditLogs(cutoffDate);
+  }
 }

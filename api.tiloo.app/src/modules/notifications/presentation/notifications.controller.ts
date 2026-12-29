@@ -38,8 +38,8 @@ export class NotificationsController {
   @Get('device/:deviceId')
   @ApiOperation({ summary: 'List notifications for device' })
   @ApiResponse({ status: 200, type: [NotificationDto] })
-  async listByDevice(@Param('deviceId') deviceId: string): Promise<NotificationDto[]> {
-    const notifications = await this.notificationsService.listByDevice(deviceId);
+  async listByDevice(@Param('deviceId') deviceId: string, @Request() req: AuthenticatedRequest): Promise<NotificationDto[]> {
+    const notifications = await this.notificationsService.listByDevice(deviceId, req.user!.familyId);
     return notifications.map((n) => this.toDto(n));
   }
 
@@ -47,6 +47,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Create notification' })
   @ApiResponse({ status: 201, type: NotificationDto })
   async create(
+    @Request() req: AuthenticatedRequest,
     @Body(new ValidationPipe()) dto: CreateNotificationDto,
   ): Promise<NotificationDto> {
     const notification = await this.notificationsService.create({
@@ -55,6 +56,7 @@ export class NotificationsController {
       type: dto.type,
       title: dto.title,
       body: dto.body,
+      familyId: req.user!.familyId,
     });
     return this.toDto(notification);
   }
@@ -62,19 +64,21 @@ export class NotificationsController {
   @Patch(':notificationId/read')
   @ApiOperation({ summary: 'Mark notification as read' })
   @ApiResponse({ status: 200, description: 'Marked' })
-  async markRead(@Param('notificationId') notificationId: string): Promise<void> {
-    await this.notificationsService.markRead(notificationId);
+  async markRead(@Param('notificationId') notificationId: string, @Request() req: AuthenticatedRequest): Promise<void> {
+    await this.notificationsService.markRead(notificationId, req.user!.familyId);
   }
 
   @Post('push-tokens')
   @ApiOperation({ summary: 'Register push token' })
   @ApiResponse({ status: 201, type: PushTokenDto })
   async registerPushToken(
+    @Request() req: AuthenticatedRequest,
     @Body(new ValidationPipe()) dto: CreatePushTokenDto,
   ): Promise<PushTokenDto> {
     const token = await this.notificationsService.registerPushToken({
       deviceId: dto.deviceId,
       token: dto.token,
+      familyId: req.user!.familyId,
     });
     return this.toPushTokenDto(token);
   }

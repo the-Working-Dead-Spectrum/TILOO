@@ -6,8 +6,10 @@ import type { DeviceRepository, Device, CreateDeviceInput } from '../domain/inte
 export class PrismaDeviceRepository implements DeviceRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findById(id: string): Promise<Device | null> {
-    const record = await this.prisma.device.findUnique({ where: { id } });
+  async findById(id: string, familyId?: string): Promise<Device | null> {
+    const where: any = { id };
+    if (familyId) where.familyId = familyId;
+    const record = await this.prisma.device.findUnique({ where });
     if (!record) return null;
     return this.mapToDomain(record);
   }
@@ -28,8 +30,10 @@ export class PrismaDeviceRepository implements DeviceRepository {
     return this.mapToDomain(record);
   }
 
-  async delete(id: string): Promise<void> {
-    await this.prisma.device.delete({ where: { id } });
+  async delete(id: string, familyId?: string): Promise<void> {
+    const where: any = { id };
+    if (familyId) where.familyId = familyId;
+    await this.prisma.device.delete({ where });
   }
 
   private mapToDomain(record: any): Device {

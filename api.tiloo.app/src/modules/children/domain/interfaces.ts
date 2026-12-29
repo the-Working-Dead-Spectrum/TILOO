@@ -1,9 +1,9 @@
 export interface ChildRepository {
-  findById(id: string): Promise<Child | null>;
+  findById(id: string, familyId?: string): Promise<Child | null>;
   findByFamily(familyId: string): Promise<Child[]>;
   create(data: CreateChildInput): Promise<Child>;
-  update(args: { where: { id: string }; data: UpdateChildInput }): Promise<Child>;
-  delete(id: string): Promise<void>;
+  update(args: { where: { id: string }; data: UpdateChildInput }, familyId?: string): Promise<Child>;
+  delete(id: string, familyId?: string): Promise<void>;
 }
 
 export interface Child {

@@ -24,7 +24,10 @@ export function sql(
     query += strings[i];
     if (i < values.length) {
       const val = values[i];
-      if (isSqlObject(val)) {
+      if (val !== null && typeof val === 'object' && 'raw' in val) {
+        // Fragment SQL brut (identifiant, mot-clé): inséré tel quel, jamais paramétrisé.
+        query += (val as { raw: string }).raw;
+      } else if (isSqlObject(val)) {
         const nested = val as { query: string; values: unknown[] };
         const shifted = nested.query.replace(/\$(\d+)/g, (_m, n) =>
           `$${paramIdx + Number(n) - 1}`

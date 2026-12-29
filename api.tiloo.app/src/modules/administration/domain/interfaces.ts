@@ -6,6 +6,7 @@ export interface AdminRepository {
   findDevicesByFamily(familyId: string): Promise<Device[]>;
   revokeDevice(deviceId: string, motif: string): Promise<void>;
   findAllAuditLogs(filters: AdminAuditFilter): Promise<AuditLogEntry[]>;
+  purgeOlderThanAuditLogs(cutoffDate: Date): Promise<{ deletedCount: number }>;
   countStats(filters: StatsFilter): Promise<StatsResult>;
 }
 

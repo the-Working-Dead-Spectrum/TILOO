@@ -1,7 +1,7 @@
 export interface ActivityRepository {
-  findByChild(childId: string): Promise<Activity[]>;
-  findByDevice(deviceId: string): Promise<Activity[]>;
-  create(data: CreateActivityInput): Promise<Activity>;
+  findByChild(childId: string, familyId?: string): Promise<Activity[]>;
+  findByDevice(deviceId: string, familyId?: string): Promise<Activity[]>;
+  create(data: CreateActivityInput & { familyId?: string }): Promise<Activity>;
 }
 
 export interface Activity {

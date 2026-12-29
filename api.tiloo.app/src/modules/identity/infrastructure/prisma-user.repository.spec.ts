@@ -47,11 +47,36 @@ describe('PrismaUserRepository', () => {
   });
 
   describe('findByFirebaseUid', () => {
-    it('should return null (Guardian has no firebaseUid field in Prisma schema)', async () => {
+    it('should return a user when found by firebaseUid', async () => {
+      const record = {
+        id: 'user-1',
+        firebaseUid: 'firebase-uid-123',
+        email: 'parent@example.com',
+        passwordHash: 'hash',
+        familyId: 'fam-1',
+        isActive: true,
+        mfaEnabled: false,
+        mfaSecret: null,
+        createdAt: new Date('2026-01-01'),
+        updatedAt: new Date('2026-01-02'),
+      };
+      mockPrismaGuardian.findUnique.mockResolvedValue(record);
+
       const result = await repository.findByFirebaseUid('firebase-uid-123');
 
+      expect(mockPrismaGuardian.findUnique).toHaveBeenCalledWith({
+        where: { firebaseUid: 'firebase-uid-123' },
+      });
+      expect(result?.id).toBe('user-1');
+      expect(result?.firebaseUid).toBe('firebase-uid-123');
+    });
+
+    it('should return null when not found by firebaseUid', async () => {
+      mockPrismaGuardian.findUnique.mockResolvedValue(null);
+
+      const result = await repository.findByFirebaseUid('unknown-uid');
+
       expect(result).toBeNull();
-      expect(mockPrismaGuardian.findUnique).not.toHaveBeenCalled();
     });
   });
 
@@ -139,7 +164,7 @@ describe('PrismaUserRepository', () => {
       const result = await repository.create(input);
 
       expect(mockPrismaGuardian.create).toHaveBeenCalledWith({
-        data: { email: 'parent@example.com', passwordHash: '', familyId: 'fam-1' },
+        data: { email: 'parent@example.com', firebaseUid: 'fb-1', passwordHash: '', familyId: 'fam-1' },
       });
       expect(mockPrismaFamily.create).not.toHaveBeenCalled();
       expect(result.id).toBe('user-new');
@@ -166,7 +191,7 @@ describe('PrismaUserRepository', () => {
 
       expect(mockPrismaFamily.create).toHaveBeenCalledWith({ data: {} });
       expect(mockPrismaGuardian.create).toHaveBeenCalledWith({
-        data: { email: 'parent@example.com', passwordHash: '', familyId: 'fam-auto' },
+        data: { email: 'parent@example.com', firebaseUid: 'fb-1', passwordHash: '', familyId: 'fam-auto' },
       });
       expect(result.id).toBe('user-new');
       expect(result.familyId).toBe('fam-auto');
@@ -196,7 +221,7 @@ describe('PrismaUserRepository', () => {
       expect(mockPrismaService.$transaction).toHaveBeenCalledTimes(1);
       expect(mockPrismaTransaction.family.create).toHaveBeenCalledWith({ data: {} });
       expect(mockPrismaTransaction.guardian.create).toHaveBeenCalledWith({
-        data: { email: 'parent@example.com', passwordHash: '', familyId: 'fam-tx' },
+        data: { email: 'parent@example.com', firebaseUid: 'fb-1', passwordHash: '', familyId: 'fam-tx' },
       });
       expect(result.id).toBe('user-tx');
       expect(result.familyId).toBe('fam-tx');
@@ -204,9 +229,10 @@ describe('PrismaUserRepository', () => {
   });
 
   describe('linkFirebaseUid', () => {
-    it('should return the user when found', async () => {
-      const record = {
+    it('should update the firebaseUid and return the user', async () => {
+      const updated = {
         id: 'user-1',
+        firebaseUid: 'new-firebase-uid',
         email: 'parent@example.com',
         passwordHash: 'hash',
         familyId: 'fam-1',
@@ -216,20 +242,23 @@ describe('PrismaUserRepository', () => {
         createdAt: new Date('2026-01-01'),
         updatedAt: new Date('2026-01-02'),
       };
-      mockPrismaGuardian.findUnique.mockResolvedValue(record);
+      mockPrismaGuardian.update.mockResolvedValue(updated);
 
       const result = await repository.linkFirebaseUid('user-1', 'new-firebase-uid');
 
-      expect(mockPrismaGuardian.findUnique).toHaveBeenCalledWith({ where: { id: 'user-1' } });
+      expect(mockPrismaGuardian.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { firebaseUid: 'new-firebase-uid' },
+      });
       expect(result?.id).toBe('user-1');
-      expect(result?.email).toBe('parent@example.com');
+      expect(result?.firebaseUid).toBe('new-firebase-uid');
     });
 
     it('should throw when user not found', async () => {
-      mockPrismaGuardian.findUnique.mockResolvedValue(null);
+      mockPrismaGuardian.update.mockRejectedValue(new Error('Record not found'));
 
       await expect(repository.linkFirebaseUid('unknown', 'firebase-uid')).rejects.toThrow(
-        'User with id unknown not found',
+        'Record not found',
       );
     });
   });

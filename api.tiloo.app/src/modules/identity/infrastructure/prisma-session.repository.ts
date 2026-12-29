@@ -52,6 +52,14 @@ export class PrismaSessionRepository implements SessionRepository {
     return records.map((record) => this.mapToDomain(record));
   }
 
+  async findAllByUser(userId: string): Promise<Session[]> {
+    const records = await this.prisma.session.findMany({
+      where: { guardianId: userId },
+      orderBy: { createdAt: 'desc' },
+    });
+    return records.map((record) => this.mapToDomain(record));
+  }
+
   private mapToDomain(record: any): Session {
     return {
       id: record.id,

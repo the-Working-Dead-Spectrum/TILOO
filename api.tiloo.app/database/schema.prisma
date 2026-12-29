@@ -24,6 +24,7 @@ model Family {
 model Guardian {
   id             String          @id() @default(uuid()) @db.Uuid
   email          String          @unique
+  firebaseUid    String?         @unique
   passwordHash   String
   familyId       String          @db.Uuid
   family         Family          @relation(fields: [familyId], references: [id])

@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
 import { PrismaService } from '../../shared/infrastructure/database/prisma.service.js';
 import { IdentityModule } from '../identity/identity.module.js';
 
@@ -37,11 +36,6 @@ import { PrismaTicketRepository } from './infrastructure/prisma-ticket.repositor
 import { PrismaComplianceRepository } from './infrastructure/prisma-compliance.repository.js';
 import { PrismaOperationsRepository } from './infrastructure/prisma-operations.repository.js';
 
-// Guards
-import { PermissionsGuard } from './guards/permissions.guard.js';
-import { AdminRoleGuard } from '../identity/infrastructure/admin-role.guard.js';
-import { FirebaseAuthGuard } from '../identity/infrastructure/firebase-auth.guard.js';
-
 @Module({
   imports: [IdentityModule],
   providers: [
@@ -66,19 +60,6 @@ import { FirebaseAuthGuard } from '../identity/infrastructure/firebase-auth.guar
     OperationsService,
     AdminPermissionService,
     MfaService,
-    // Guards
-    {
-      provide: APP_GUARD,
-      useClass: FirebaseAuthGuard,
-    },
-    {
-      provide: APP_GUARD,
-      useClass: AdminRoleGuard,
-    },
-    {
-      provide: APP_GUARD,
-      useClass: PermissionsGuard,
-    },
   ],
   controllers: [
     FamilyController,

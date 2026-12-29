@@ -55,8 +55,8 @@ export class ChildrenController {
   @Get(':childId')
   @ApiOperation({ summary: 'Get child by ID' })
   @ApiResponse({ status: 200, type: ChildDto })
-  async getById(@Param('childId') childId: string): Promise<ChildDto> {
-    const child = await this.childService.getById(childId);
+  async getById(@Param('childId') childId: string, @Request() req: AuthenticatedRequest): Promise<ChildDto> {
+    const child = await this.childService.getById(childId, req.user!.familyId);
     return this.toDto(child);
   }
 
@@ -65,6 +65,7 @@ export class ChildrenController {
   @ApiResponse({ status: 200, type: ChildDto })
   async update(
     @Param('childId') childId: string,
+    @Request() req: AuthenticatedRequest,
     @Body(new ValidationPipe()) dto: UpdateChildDto,
   ): Promise<ChildDto> {
     const child = await this.childService.update(childId, {
@@ -73,15 +74,15 @@ export class ChildrenController {
       ageBand: dto.ageBand,
       language: dto.language,
       isActive: dto.isActive,
-    });
+    }, req.user!.familyId);
     return this.toDto(child);
   }
 
   @Delete(':childId')
   @ApiOperation({ summary: 'Delete child profile' })
   @ApiResponse({ status: 200, description: 'Deleted' })
-  async remove(@Param('childId') childId: string): Promise<void> {
-    await this.childService.remove(childId);
+  async remove(@Param('childId') childId: string, @Request() req: AuthenticatedRequest): Promise<void> {
+    await this.childService.remove(childId, req.user!.familyId);
   }
 
   private toDto(child: any): ChildDto {
