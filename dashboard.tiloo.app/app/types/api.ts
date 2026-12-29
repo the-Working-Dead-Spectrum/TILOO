@@ -6,6 +6,8 @@ export interface GuardianDto {
   email: string;
   role: string;
   isActive: boolean;
+  mfaEnabled?: boolean;
+  roles?: string[];
 }
 
 export interface AuthResponseDto {

@@ -105,7 +105,7 @@ export class PrismaContentRepository implements ContentRepository {
   }
 
   async delete(id: string): Promise<void> {
-    await this.prisma.$queryRaw(sql`
+    await this.prisma.$executeRaw(sql`
       DELETE FROM educational_content WHERE id = ${id}
     `);
   }

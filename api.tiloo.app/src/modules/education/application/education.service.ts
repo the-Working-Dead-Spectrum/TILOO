@@ -33,19 +33,19 @@ export class EducationService {
     await this.contentRepository.delete(id);
   }
 
-  async getContentProgress(childId: string, contentId: string): Promise<ContentProgress> {
-    const progress = await this.contentProgressRepository.findByChildAndContent(childId, contentId);
+  async getContentProgress(childId: string, contentId: string, familyId: string): Promise<ContentProgress> {
+    const progress = await this.contentProgressRepository.findByChildAndContent(childId, contentId, familyId);
     if (!progress) {
       throw new Error('Content progress not found');
     }
     return progress;
   }
 
-  async createContentProgress(data: CreateContentProgressInput): Promise<ContentProgress> {
-    return this.contentProgressRepository.create(data);
+  async createContentProgress(data: CreateContentProgressInput, familyId: string): Promise<ContentProgress> {
+    return this.contentProgressRepository.create(data, familyId);
   }
 
-  async updateContentProgress(id: string, data: UpdateContentProgressInput): Promise<ContentProgress> {
-    return this.contentProgressRepository.update(id, data);
+  async updateContentProgress(id: string, data: UpdateContentProgressInput, familyId: string): Promise<ContentProgress> {
+    return this.contentProgressRepository.update(id, data, familyId);
   }
 }

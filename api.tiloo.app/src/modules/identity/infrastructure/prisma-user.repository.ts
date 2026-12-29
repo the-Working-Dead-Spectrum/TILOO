@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 import type {
   UserRepository,
@@ -12,15 +14,23 @@ export class PrismaUserRepository implements UserRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findByFirebaseUid(firebaseUid: string): Promise<User | null> {
-    const record = await this.prisma.guardian.findUnique({
-      where: { firebaseUid } as any,
+    const records = await this.prisma.guardian.findMany({
+      where: {
+        OR: [{ firebaseUid }, { legacyFirebaseUid: firebaseUid }],
+      },
+      include: { family: { select: { isSuspended: true } } },
+      take: 2,
     });
+    if (records.length > 1) {
+      throw new ConflictException('Firebase UID is linked to multiple users');
+    }
+    const record = records[0];
     if (!record) return null;
     return this.mapToDomain(record);
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    const record = await this.prisma.guardian.findUnique({ where: { email } });
+    const record = await this.prisma.guardian.findFirst({ where: { email } });
     if (!record) return null;
     return this.mapToDomain(record);
   }
@@ -32,57 +42,57 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async create(data: CreateUserInput): Promise<User> {
+    return this.prisma.$transaction((tx) => this.createInTransaction(tx, data, false));
+  }
+
+  async createWithFamily(data: CreateUserInput): Promise<User> {
+    return this.prisma.$transaction((tx) => this.createInTransaction(tx, data, true));
+  }
+
+  private async createInTransaction(
+    tx: Prisma.TransactionClient,
+    data: CreateUserInput,
+    forceNewFamily: boolean,
+  ): Promise<User> {
     let familyId = data.familyId;
-    if (!familyId) {
-      // Guardian.familyId is required in the Prisma schema but optional
-      // in CreateUserInput. Auto-create a family to satisfy the constraint.
-      const family = await this.prisma.family.create({ data: {} });
-      familyId = family.id;
+    if (forceNewFamily || !familyId) {
+      familyId = randomUUID();
+      await tx.$executeRaw`SELECT set_config('app.family_id', ${familyId}, true)`;
+      await tx.family.create({ data: { id: familyId } });
     }
 
-    // Guardian.passwordHash is required in Prisma but not in CreateUserInput
-    // (Firebase handles authentication). Use a placeholder.
-    const record = await this.prisma.guardian.create({
+    const record = await tx.guardian.create({
       data: {
         email: data.email,
         firebaseUid: data.firebaseUid ?? null,
-        passwordHash: '',
+        legacyFirebaseUid: data.firebaseUid ?? null,
+        emailVerified: data.emailVerified ?? false,
         familyId,
       },
     });
     return this.mapToDomain(record);
   }
 
-  async createWithFamily(data: CreateUserInput): Promise<User> {
-    return this.prisma.$transaction(async (tx) => {
-      const family = await tx.family.create({ data: {} });
-      const record = await tx.guardian.create({
-        data: {
-          email: data.email,
-          firebaseUid: data.firebaseUid ?? null,
-          passwordHash: '',
-          familyId: family.id,
-        },
-      });
-      return this.mapToDomain(record);
-    });
-  }
-
   async linkFirebaseUid(id: string, firebaseUid: string): Promise<User> {
     const record = await this.prisma.guardian.update({
       where: { id },
-      data: { firebaseUid } as any,
+      data: { firebaseUid, legacyFirebaseUid: firebaseUid },
     });
     return this.mapToDomain(record);
   }
 
   async update(args: { where: { id: string }; data: UpdateUserInput }): Promise<User> {
     const updateData: Record<string, any> = {};
-    if (args.data.firebaseUid !== undefined) updateData.firebaseUid = args.data.firebaseUid;
+    if (args.data.firebaseUid !== undefined) {
+      updateData.firebaseUid = args.data.firebaseUid;
+      updateData.legacyFirebaseUid = args.data.firebaseUid;
+    }
     if (args.data.email !== undefined) updateData.email = args.data.email;
-    if (args.data.status !== undefined) updateData.isActive = args.data.status === 'active';
+    if (args.data.emailVerified !== undefined) updateData.emailVerified = args.data.emailVerified;
+    if (args.data.status !== undefined) updateData.status = args.data.status;
     if (args.data.mfaEnabled !== undefined) updateData.mfaEnabled = args.data.mfaEnabled;
     if (args.data.mfaSecret !== undefined) updateData.mfaSecret = args.data.mfaSecret;
+    if (args.data.mfaType !== undefined) updateData.mfaType = args.data.mfaType;
 
     const record = await this.prisma.guardian.update({
       where: { id: args.where.id },
@@ -102,22 +112,31 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   private mapToDomain(record: any): User {
+    if (
+      record.status !== 'active' &&
+      record.status !== 'suspended' &&
+      record.status !== 'deleted'
+    ) {
+      throw new Error(`Unsupported user status: ${record.status}`);
+    }
+
     return {
       id: record.id,
-      firebaseUid: record.firebaseUid ?? '',
+      firebaseUid: record.firebaseUid ?? record.legacyFirebaseUid ?? '',
       email: record.email,
-      emailVerified: false, // not present in Prisma Guardian schema
-      phoneNumber: undefined,
-      displayName: undefined,
-      photoUrl: undefined,
-      status: record.isActive ? 'active' : 'suspended',
+      emailVerified: record.emailVerified,
+      phoneNumber: record.phoneNumber ?? undefined,
+      displayName: record.displayName ?? undefined,
+      photoUrl: record.photoUrl ?? undefined,
+      status: record.status,
       mfaEnabled: record.mfaEnabled,
       mfaSecret: record.mfaSecret ?? undefined,
-      mfaType: undefined, // not present in Prisma Guardian schema
-      familyId: record.familyId,
+      mfaType: record.mfaType ?? undefined,
+      familyId: record.familyId ?? undefined,
+      familySuspended: record.family?.isSuspended === true,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
-      deletedAt: undefined, // not present in Prisma Guardian schema
+      deletedAt: record.deletedAt ?? undefined,
     };
   }
 }

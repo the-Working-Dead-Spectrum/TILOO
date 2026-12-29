@@ -36,8 +36,8 @@ export class AuditController {
       cible: filter.cible,
       startDate: filter.startDate,
       endDate: filter.endDate,
-      limit: filter.limit ? parseInt(filter.limit, 10) : undefined,
-      offset: filter.offset ? parseInt(filter.offset, 10) : undefined,
+      limit: filter.limit,
+      offset: filter.offset,
     });
     return logs.map((l) => ({
       id: l.id,

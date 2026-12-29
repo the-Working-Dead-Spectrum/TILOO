@@ -53,8 +53,8 @@ describe('PrismaTicketRepository', () => {
 
       await repository.findAll({ status: 'resolu' });
 
-      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string };
-      expect(call.query).toContain('status');
+      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { sql: string };
+      expect(call.sql).toContain('status');
     });
   });
 
@@ -118,10 +118,10 @@ describe('PrismaTicketRepository', () => {
 
       await repository.update('tk-1', { status: "'; DROP TABLE support_ticket; --" as any });
 
-      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string; values: unknown[] };
-      expect(call.query).not.toContain("'; DROP TABLE support_ticket; --");
+      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { sql: string; values: unknown[] };
+      expect(call.sql).not.toContain("'; DROP TABLE support_ticket; --");
       expect(call.values).toContain("'; DROP TABLE support_ticket; --");
-      expect(call.query).toContain('status = $1');
+      expect(call.sql).toContain('status = ?');
     });
   });
 

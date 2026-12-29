@@ -1,9 +1,9 @@
 export interface AppRuleRepository {
-  findByChild(childId: string): Promise<AppRule[]>;
-  findByDevice(deviceId: string): Promise<AppRule[]>;
-  create(data: CreateAppRuleInput): Promise<AppRule>;
-  update(args: { where: { id: string }; data: UpdateAppRuleInput }): Promise<AppRule>;
-  delete(id: string): Promise<void>;
+  findByChild(childId: string, familyId: string): Promise<AppRule[]>;
+  findByDevice(deviceId: string, familyId: string): Promise<AppRule[]>;
+  create(data: CreateAppRuleInput, familyId: string): Promise<AppRule>;
+  update(id: string, data: UpdateAppRuleInput, familyId: string): Promise<AppRule>;
+  delete(id: string, familyId: string): Promise<void>;
 }
 
 export interface AppRule {
@@ -35,9 +35,9 @@ export interface UpdateAppRuleInput {
 }
 
 export interface InstalledAppRepository {
-  findByDevice(deviceId: string): Promise<InstalledApp[]>;
-  create(data: CreateInstalledAppInput): Promise<InstalledApp>;
-  upsert(data: UpsertInstalledAppInput): Promise<InstalledApp>;
+  findByDevice(deviceId: string, familyId: string): Promise<InstalledApp[]>;
+  create(data: CreateInstalledAppInput, familyId: string): Promise<InstalledApp>;
+  upsert(data: UpsertInstalledAppInput, familyId: string): Promise<InstalledApp>;
 }
 
 export interface InstalledApp {

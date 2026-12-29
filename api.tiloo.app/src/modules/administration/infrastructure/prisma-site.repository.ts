@@ -34,7 +34,7 @@ export class PrismaSiteRepository implements SiteRepository {
       SELECT id, name, url, age_band as "ageBand", category, status,
               (SELECT COUNT(*) FROM site_report WHERE site_id = s.id) as "reportCount",
               created_at as "createdAt", updated_at as "updatedAt"
-       FROM site s ${whereClause}
+       FROM sites s ${whereClause}
        ORDER BY created_at DESC
        LIMIT ${limit} OFFSET ${offset}
     `);
@@ -46,7 +46,7 @@ export class PrismaSiteRepository implements SiteRepository {
       SELECT id, name, url, age_band as "ageBand", category, status,
               (SELECT COUNT(*) FROM site_report WHERE site_id = s.id) as "reportCount",
               created_at as "createdAt", updated_at as "updatedAt"
-       FROM site s WHERE s.id = ${id}
+       FROM sites s WHERE s.id = ${id}
     `);
     const rows = result as any[];
     if (rows.length === 0) return null;
@@ -55,7 +55,7 @@ export class PrismaSiteRepository implements SiteRepository {
 
   async create(data: CreateSiteInput): Promise<Site> {
     const result = await this.prisma.$queryRaw(sql`
-      INSERT INTO site (name, url, age_band, category, status, created_at, updated_at)
+      INSERT INTO sites AS s (name, url, age_band, category, status, created_at, updated_at)
       VALUES (${data.name}, ${data.url}, ${data.ageBand}, ${data.category}, 'propose', NOW(), NOW())
       RETURNING id, name, url, age_band as "ageBand", category, status,
                 (SELECT COUNT(*) FROM site_report WHERE site_id = s.id) as "reportCount",
@@ -85,7 +85,7 @@ export class PrismaSiteRepository implements SiteRepository {
     setParts.push(sql.raw(`updated_at = NOW()`));
 
     const result = await this.prisma.$queryRaw(sql`
-      UPDATE site SET ${sql.join(setParts, ', ')}
+      UPDATE sites AS s SET ${sql.join(setParts, ', ')}
       WHERE id = ${id}
       RETURNING id, name, url, age_band as "ageBand", category, status,
                 (SELECT COUNT(*) FROM site_report WHERE site_id = s.id) as "reportCount",
@@ -97,8 +97,8 @@ export class PrismaSiteRepository implements SiteRepository {
   }
 
   async delete(id: string): Promise<void> {
-    await this.prisma.$queryRaw(sql`
-      DELETE FROM site WHERE id = ${id}
+    await this.prisma.$executeRaw(sql`
+      DELETE FROM sites WHERE id = ${id}
     `);
   }
 

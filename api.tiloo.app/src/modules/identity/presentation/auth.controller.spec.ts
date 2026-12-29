@@ -1,12 +1,21 @@
 import { vi } from 'vitest';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from '../application/auth.service.js';
+import { FirebaseAdminService } from '../infrastructure/firebase-admin.service.js';
 import { SyncFirebaseOutput } from '../application/dto/sync-user.dto.js';
 import type { AuthenticatedRequest } from '../../../shared/presentation/interfaces/authenticated-request.interface.js';
 import { Rfc9457Exception } from '../../../shared/presentation/exceptions/rfc9457.exception.js';
 
 const mockAuthService = {
   syncFirebase: vi.fn(),
+};
+
+const mockFirebaseAdminService = {
+  revokeRefreshTokens: vi.fn(),
+};
+
+const mockUserAdminRoleRepository = {
+  findRolesByUserId: vi.fn(),
 };
 
 const authenticatedUser = {
@@ -39,7 +48,11 @@ describe('AuthController.syncFirebase', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    controller = new AuthController(mockAuthService as unknown as AuthService);
+    controller = new AuthController(
+      mockAuthService as unknown as AuthService,
+      mockFirebaseAdminService as unknown as FirebaseAdminService,
+      mockUserAdminRoleRepository,
+    );
     authService = mockAuthService;
   });
 
@@ -108,5 +121,13 @@ describe('AuthController.syncFirebase', () => {
     await expect(controller.syncFirebase(req, undefined)).rejects.toThrow(
       Rfc9457Exception,
     );
+  });
+
+  it('revokes Firebase refresh tokens on logout', async () => {
+    const req = { user: authenticatedUser } as AuthenticatedRequest;
+
+    await controller.logout(req);
+
+    expect(mockFirebaseAdminService.revokeRefreshTokens).toHaveBeenCalledWith('fb-uid-1');
   });
 });

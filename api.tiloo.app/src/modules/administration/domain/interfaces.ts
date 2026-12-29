@@ -1,13 +1,18 @@
 export interface AdminRepository {
   findAllFamilies(filters: AdminFamilyFilter): Promise<Family[]>;
   findFamilyById(id: string): Promise<Family | null>;
-  suspendFamily(familyId: string, motif: string): Promise<void>;
-  reactivateFamily(familyId: string, motif: string): Promise<void>;
+  suspendFamily(familyId: string, motif: string, actor: AdminActor): Promise<void>;
+  reactivateFamily(familyId: string, motif: string, actor: AdminActor): Promise<void>;
   findDevicesByFamily(familyId: string): Promise<Device[]>;
-  revokeDevice(deviceId: string, motif: string): Promise<void>;
+  revokeDevice(deviceId: string, motif: string, actor: AdminActor): Promise<void>;
   findAllAuditLogs(filters: AdminAuditFilter): Promise<AuditLogEntry[]>;
-  purgeOlderThanAuditLogs(cutoffDate: Date): Promise<{ deletedCount: number }>;
   countStats(filters: StatsFilter): Promise<StatsResult>;
+}
+
+export interface AdminActor {
+  userId: string;
+  email: string;
+  ip?: string;
 }
 
 export interface Family {
@@ -23,8 +28,8 @@ export interface Family {
 export interface Device {
   id: string;
   name: string;
-  version: string;
-  syncStatus: 'synced' | 'pending' | 'error';
+  version?: string;
+  syncStatus: string | null;
   familyId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -106,14 +111,11 @@ export interface TeamRepository {
   update(id: string, data: UpdateTeamMemberInput): Promise<TeamMember>;
   deactivate(id: string): Promise<void>;
   reactivate(id: string): Promise<void>;
-  revokeAllSessions(guardianId: string): Promise<void>;
 }
 
 export interface CreateTeamMemberInput {
   email: string;
-  passwordHash: string;
   roles: string[];
-  familyId: string;
 }
 
 export interface UpdateTeamMemberInput {

@@ -17,12 +17,16 @@ const mockPrismaContent = {
 const mockPrismaContentProgress = {
   findFirst: vi.fn(),
   create: vi.fn(),
-  update: vi.fn(),
+  updateMany: vi.fn(),
+  findUniqueOrThrow: vi.fn(),
 };
+
+const mockPrismaChild = { findFirst: vi.fn() };
 
 const mockPrismaService = {
   content: mockPrismaContent,
   contentProgress: mockPrismaContentProgress,
+  child: mockPrismaChild,
   $connect: vi.fn(),
   $disconnect: vi.fn(),
 } as unknown as PrismaService;
@@ -32,6 +36,7 @@ describe('PrismaContentRepository', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockPrismaChild.findFirst.mockResolvedValue({ id: 'child-1' });
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -191,10 +196,10 @@ describe('PrismaContentProgressRepository', () => {
       const record = { id: 'p-1', childId: 'child-1', contentId: 'c-1', progress: 50, completedAt: null, createdAt: new Date() };
       mockPrismaContentProgress.findFirst.mockResolvedValue(record);
 
-      const result = await repository.findByChildAndContent('child-1', 'c-1');
+      const result = await repository.findByChildAndContent('child-1', 'c-1', 'fam-1');
 
       expect(mockPrismaContentProgress.findFirst).toHaveBeenCalledWith({
-        where: { childId: 'child-1', contentId: 'c-1' },
+        where: { childId: 'child-1', contentId: 'c-1', child: { familyId: 'fam-1' } },
       });
       expect(result?.id).toBe('p-1');
       expect(result?.progress).toBe(50);
@@ -204,7 +209,7 @@ describe('PrismaContentProgressRepository', () => {
     it('should return null when not found', async () => {
       mockPrismaContentProgress.findFirst.mockResolvedValue(null);
 
-      const result = await repository.findByChildAndContent('child-1', 'c-unknown');
+      const result = await repository.findByChildAndContent('child-1', 'c-unknown', 'fam-1');
 
       expect(result).toBeNull();
     });
@@ -216,8 +221,12 @@ describe('PrismaContentProgressRepository', () => {
       const created = { id: 'p-new', childId: 'child-1', contentId: 'c-1', progress: 30, completedAt: null, createdAt: new Date() };
       mockPrismaContentProgress.create.mockResolvedValue(created);
 
-      const result = await repository.create(input);
+      const result = await repository.create(input, 'fam-1');
 
+      expect(mockPrismaChild.findFirst).toHaveBeenCalledWith({
+        where: { id: 'child-1', familyId: 'fam-1' },
+        select: { id: true },
+      });
       expect(mockPrismaContentProgress.create).toHaveBeenCalledWith({
         data: { childId: 'child-1', contentId: 'c-1', progress: 30 },
       });
@@ -228,12 +237,13 @@ describe('PrismaContentProgressRepository', () => {
   describe('update', () => {
     it('should update and return progress', async () => {
       const updated = { id: 'p-1', childId: 'child-1', contentId: 'c-1', progress: 100, completedAt: new Date(), createdAt: new Date() };
-      mockPrismaContentProgress.update.mockResolvedValue(updated);
+      mockPrismaContentProgress.updateMany.mockResolvedValue({ count: 1 });
+      mockPrismaContentProgress.findUniqueOrThrow.mockResolvedValue(updated);
 
-      const result = await repository.update('p-1', { progress: 100, completedAt: new Date('2026-01-01') });
+      const result = await repository.update('p-1', { progress: 100, completedAt: new Date('2026-01-01') }, 'fam-1');
 
-      expect(mockPrismaContentProgress.update).toHaveBeenCalledWith({
-        where: { id: 'p-1' },
+      expect(mockPrismaContentProgress.updateMany).toHaveBeenCalledWith({
+        where: { id: 'p-1', child: { familyId: 'fam-1' } },
         data: { progress: 100, completedAt: new Date('2026-01-01') },
       });
       expect(result.progress).toBe(100);
@@ -241,12 +251,13 @@ describe('PrismaContentProgressRepository', () => {
 
     it('should set completedAt to null when undefined', async () => {
       const updated = { id: 'p-1', childId: 'child-1', contentId: 'c-1', progress: 100, completedAt: null, createdAt: new Date() };
-      mockPrismaContentProgress.update.mockResolvedValue(updated);
+      mockPrismaContentProgress.updateMany.mockResolvedValue({ count: 1 });
+      mockPrismaContentProgress.findUniqueOrThrow.mockResolvedValue(updated);
 
-      await repository.update('p-1', { progress: 100 });
+      await repository.update('p-1', { progress: 100 }, 'fam-1');
 
-      expect(mockPrismaContentProgress.update).toHaveBeenCalledWith({
-        where: { id: 'p-1' },
+      expect(mockPrismaContentProgress.updateMany).toHaveBeenCalledWith({
+        where: { id: 'p-1', child: { familyId: 'fam-1' } },
         data: { progress: 100, completedAt: null },
       });
     });

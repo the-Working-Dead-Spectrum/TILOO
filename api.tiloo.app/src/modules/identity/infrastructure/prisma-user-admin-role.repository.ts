@@ -15,12 +15,11 @@ export class PrismaUserAdminRoleRepository implements UserAdminRoleRepository {
   }
 
   async assign(userId: string, roleId: string): Promise<void> {
-    // NOTE: ON CONFLICT DO NOTHING equivalent — ignore if already assigned.
-    try {
-      await this.prisma.userAdminRole.create({ data: { userId, roleId } });
-    } catch {
-      // already assigned, no-op
-    }
+    await this.prisma.userAdminRole.upsert({
+      where: { userId_roleId: { userId, roleId } },
+      update: {},
+      create: { userId, roleId },
+    });
   }
 
   async remove(userId: string, roleId: string): Promise<void> {

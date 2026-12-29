@@ -5,7 +5,7 @@ import { PrismaService } from '../../../shared/infrastructure/database/prisma.se
 
 const mockPrismaUserAdminRole = {
   findMany: vi.fn(),
-  create: vi.fn(),
+  upsert: vi.fn(),
   deleteMany: vi.fn(),
 };
 
@@ -55,7 +55,11 @@ describe('PrismaUserAdminRoleRepository', () => {
   describe('assign', () => {
     it('should create a user-admin-role link', async () => {
       await repository.assign('user-1', 'r-1');
-      expect(mockPrismaUserAdminRole.create).toHaveBeenCalledWith({ data: { userId: 'user-1', roleId: 'r-1' } });
+      expect(mockPrismaUserAdminRole.upsert).toHaveBeenCalledWith({
+        where: { userId_roleId: { userId: 'user-1', roleId: 'r-1' } },
+        update: {},
+        create: { userId: 'user-1', roleId: 'r-1' },
+      });
     });
   });
 

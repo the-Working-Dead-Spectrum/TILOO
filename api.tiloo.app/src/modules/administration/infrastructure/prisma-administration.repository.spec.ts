@@ -4,16 +4,16 @@ import { PrismaAdminRepository } from './prisma-administration.repository.js';
 import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 
 const mockQueryRaw = vi.fn();
-const mockQueryRawUnsafe = vi.fn();
+const mockExecuteRaw = vi.fn();
 
 const mockPrismaService = {
   $queryRaw: mockQueryRaw,
-  $queryRawUnsafe: mockQueryRawUnsafe,
+  $executeRaw: mockExecuteRaw,
   $connect: vi.fn(),
   $disconnect: vi.fn(),
 } as unknown as PrismaService & {
   $queryRaw: ReturnType<typeof vi.fn>;
-  $queryRawUnsafe: ReturnType<typeof vi.fn>;
+  $executeRaw: ReturnType<typeof vi.fn>;
 };
 
 describe('PrismaAdminRepository', () => {
@@ -21,6 +21,7 @@ describe('PrismaAdminRepository', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockPrismaService.$executeRaw.mockResolvedValue(1);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -54,9 +55,10 @@ describe('PrismaAdminRepository', () => {
 
       await repository.findAllFamilies({ search: 'parent', isSuspended: true });
 
-      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string };
-      expect(call.query).toContain('ILIKE');
-      expect(call.query).toContain('is_suspended');
+      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { sql: string };
+      expect(call.sql).toContain('ILIKE');
+      expect(call.sql).toContain('is_suspended');
+      expect(call.sql).toContain('FROM families');
     });
   });
 
@@ -84,28 +86,36 @@ describe('PrismaAdminRepository', () => {
 
   describe('suspendFamily', () => {
     it('should suspend a family and log audit', async () => {
-      mockPrismaService.$queryRaw.mockResolvedValue({});
+      mockPrismaService.$executeRaw.mockResolvedValue(1);
 
-      await repository.suspendFamily('f-1', 'Abus');
+      await repository.suspendFamily('f-1', 'Abus', {
+        userId: 'admin-1',
+        email: 'admin@tiloo.app',
+      });
 
-      expect(mockPrismaService.$queryRaw).toHaveBeenCalledTimes(2);
-      const updateCall = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string };
-      expect(updateCall.query).toContain('is_suspended = true');
-      const auditCall = mockPrismaService.$queryRaw.mock.calls[1][0] as { query: string; values: unknown[] };
+      expect(mockPrismaService.$executeRaw).toHaveBeenCalledTimes(2);
+      const updateCall = mockPrismaService.$executeRaw.mock.calls[0][0] as { sql: string };
+      expect(updateCall.sql).toContain('is_suspended = true');
+      const auditCall = mockPrismaService.$executeRaw.mock.calls[1][0] as { values: unknown[] };
+      expect(auditCall.values).toContain('admin-1');
       expect(auditCall.values).toContain('family.suspend');
     });
   });
 
   describe('reactivateFamily', () => {
     it('should reactivate a family and log audit', async () => {
-      mockPrismaService.$queryRaw.mockResolvedValue({});
+      mockPrismaService.$executeRaw.mockResolvedValue(1);
 
-      await repository.reactivateFamily('f-1', 'Régularisation');
+      await repository.reactivateFamily('f-1', 'Régularisation', {
+        userId: 'admin-1',
+        email: 'admin@tiloo.app',
+      });
 
-      expect(mockPrismaService.$queryRaw).toHaveBeenCalledTimes(2);
-      const updateCall = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string };
-      expect(updateCall.query).toContain('is_suspended = false');
-      const auditCall = mockPrismaService.$queryRaw.mock.calls[1][0] as { query: string; values: unknown[] };
+      expect(mockPrismaService.$executeRaw).toHaveBeenCalledTimes(2);
+      const updateCall = mockPrismaService.$executeRaw.mock.calls[0][0] as { sql: string };
+      expect(updateCall.sql).toContain('is_suspended = false');
+      const auditCall = mockPrismaService.$executeRaw.mock.calls[1][0] as { values: unknown[] };
+      expect(auditCall.values).toContain('admin-1');
       expect(auditCall.values).toContain('family.reactivate');
     });
   });
@@ -129,14 +139,17 @@ describe('PrismaAdminRepository', () => {
 
   describe('revokeDevice', () => {
     it('should revoke a device and log audit', async () => {
-      mockPrismaService.$queryRaw.mockResolvedValue({});
+      mockPrismaService.$executeRaw.mockResolvedValue(1);
 
-      await repository.revokeDevice('d-1', 'Perte');
+      await repository.revokeDevice('d-1', 'Perte', {
+        userId: 'admin-1',
+        email: 'admin@tiloo.app',
+      });
 
-      expect(mockPrismaService.$queryRaw).toHaveBeenCalledTimes(2);
-      const updateCall = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string };
-      expect(updateCall.query).toContain('is_active = false');
-      const auditCall = mockPrismaService.$queryRaw.mock.calls[1][0] as { query: string; values: unknown[] };
+      expect(mockPrismaService.$executeRaw).toHaveBeenCalledTimes(2);
+      const updateCall = mockPrismaService.$executeRaw.mock.calls[0][0] as { sql: string };
+      expect(updateCall.sql).toContain('is_active = false');
+      const auditCall = mockPrismaService.$executeRaw.mock.calls[1][0] as { values: unknown[] };
       expect(auditCall.values).toContain('device.revoke');
     });
   });
@@ -165,17 +178,17 @@ describe('PrismaAdminRepository', () => {
         startDate: new Date('2026-01-01'), endDate: new Date('2026-12-31'),
       });
 
-      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string };
-      expect(call.query).toContain('auteur_id');
-      expect(call.query).toContain('action');
-      expect(call.query).toContain('cible');
-      expect(call.query).toContain('created_at');
+      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { sql: string };
+      expect(call.sql).toContain('auteur_id');
+      expect(call.sql).toContain('action');
+      expect(call.sql).toContain('cible');
+      expect(call.sql).toContain('created_at');
     });
   });
 
   describe('countStats', () => {
     it('should return total families', async () => {
-      mockPrismaService.$queryRawUnsafe.mockResolvedValue([{ count: '5' }]);
+      mockPrismaService.$queryRaw.mockResolvedValue([{ count: '5' }]);
 
       const result = await repository.countStats({ indicator: 'total_families', minFamilies: 1 });
 
@@ -184,7 +197,7 @@ describe('PrismaAdminRepository', () => {
     });
 
     it('should mask small counts', async () => {
-      mockPrismaService.$queryRawUnsafe.mockResolvedValue([{ count: '3' }]);
+      mockPrismaService.$queryRaw.mockResolvedValue([{ count: '3' }]);
 
       const result = await repository.countStats({ indicator: 'total_families', minFamilies: 10 });
 
@@ -192,17 +205,15 @@ describe('PrismaAdminRepository', () => {
       expect(result.masked).toBe(true);
     });
 
-    it('should return zero for unknown indicator', async () => {
-      const result = await repository.countStats({ indicator: 'unknown' as any });
-
-      expect(result.value).toBe(0);
-      expect(result.masked).toBe(true);
+    it('should reject unknown indicators', async () => {
+      await expect(repository.countStats({ indicator: 'unknown' }))
+        .rejects.toThrow('Unsupported statistics indicator: unknown');
     });
   });
 
   describe('logAudit', () => {
     it('should insert an audit log', async () => {
-      mockPrismaService.$queryRaw.mockResolvedValue({});
+      mockPrismaService.$executeRaw.mockResolvedValue(1);
 
       await repository['logAudit']({
         action: 'test.action',
@@ -211,8 +222,8 @@ describe('PrismaAdminRepository', () => {
         auteurEmail: 'a@tiloo.app',
       });
 
-      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string };
-      expect(call.query).toContain('INSERT INTO audit_log');
+      const call = mockPrismaService.$executeRaw.mock.calls[0][0] as { sql: string };
+      expect(call.sql).toContain('INSERT INTO audit_log');
     });
   });
 

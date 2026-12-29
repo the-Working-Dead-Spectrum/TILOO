@@ -13,8 +13,6 @@ import { SynchronizationService } from '../application/synchronization.service.j
 import {
   SyncEventDto,
   CreateSyncEventDto,
-  OutboxDto,
-  CreateOutboxDto,
 } from './dtos/synchronization.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
 import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
@@ -60,36 +58,6 @@ export class SynchronizationController {
     await this.synchronizationService.markEventProcessed(eventId, req.user!.familyId);
   }
 
-  @Get('outbox/unpublished')
-  @ApiOperation({ summary: 'Get unpublished outbox entries' })
-  @ApiResponse({ status: 200, type: [OutboxDto] })
-  async getUnpublished(): Promise<OutboxDto[]> {
-    const entries = await this.synchronizationService.getUnpublishedOutbox();
-    return entries.map((e) => this.toOutboxDto(e));
-  }
-
-  @Post('outbox')
-  @ApiOperation({ summary: 'Create outbox entry' })
-  @ApiResponse({ status: 201, type: OutboxDto })
-  async createOutbox(
-    @Body(new ValidationPipe()) dto: CreateOutboxDto,
-  ): Promise<OutboxDto> {
-    const entry = await this.synchronizationService.createOutboxEntry({
-      aggregateType: dto.aggregateType,
-      aggregateId: dto.aggregateId,
-      type: dto.type,
-      payload: dto.payload,
-    });
-    return this.toOutboxDto(entry);
-  }
-
-  @Patch('outbox/:outboxId/published')
-  @ApiOperation({ summary: 'Mark outbox entry as published' })
-  @ApiResponse({ status: 200, description: 'Marked' })
-  async markPublished(@Param('outboxId') outboxId: string): Promise<void> {
-    await this.synchronizationService.markOutboxPublished(outboxId);
-  }
-
   private toEventDto(event: any): SyncEventDto {
     return {
       id: event.id,
@@ -100,19 +68,6 @@ export class SynchronizationController {
       payload: event.payload,
       processedAt: event.processedAt,
       createdAt: event.createdAt,
-    };
-  }
-
-  private toOutboxDto(entry: any): OutboxDto {
-    return {
-      id: entry.id,
-      aggregateType: entry.aggregateType,
-      aggregateId: entry.aggregateId,
-      type: entry.type,
-      payload: entry.payload,
-      published: entry.published,
-      publishedAt: entry.publishedAt,
-      createdAt: entry.createdAt,
     };
   }
 }

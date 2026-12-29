@@ -1,6 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
-import { sql } from '../../../shared/infrastructure/database/sql.js';
 import type {
   TeamRepository,
   TeamMember,
@@ -14,111 +13,111 @@ export class PrismaTeamRepository implements TeamRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll(filters: TeamFilter): Promise<TeamMember[]> {
-    const conditions: any[] = [];
-    if (filters.isActive !== undefined) {
-      conditions.push(sql`is_active = ${filters.isActive}`);
-    }
-    const whereClause = conditions.length > 0 ? sql`WHERE ${sql.join(conditions, ' AND ')}` : sql``;
-    const limit = filters.limit ?? 50;
-    const offset = filters.offset ?? 0;
-
-    const result = await this.prisma.$queryRaw(sql`
-      SELECT id, email, roles, is_active as "isActive", mfa_enabled as "mfaEnabled",
-              last_login_at as "lastLoginAt", created_at as "createdAt", updated_at as "updatedAt"
-       FROM admin ${whereClause}
-       ORDER BY created_at DESC
-       LIMIT ${limit} OFFSET ${offset}
-    `);
-    return (result as any[]).map((r) => this.mapToDomain(r));
+    const records = await this.prisma.guardian.findMany({
+      where: {
+        userAdminRoles: { some: {} },
+        ...(filters.isActive !== undefined && {
+          status: filters.isActive ? 'active' : { not: 'active' },
+        }),
+      },
+      include: { userAdminRoles: { include: { role: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: filters.limit ?? 50,
+      skip: filters.offset ?? 0,
+    });
+    return records.map((record) => this.mapToDomain(record));
   }
 
   async findById(id: string): Promise<TeamMember | null> {
-    const result = await this.prisma.$queryRaw(sql`
-      SELECT id, email, roles, is_active as "isActive", mfa_enabled as "mfaEnabled",
-              last_login_at as "lastLoginAt", created_at as "createdAt", updated_at as "updatedAt"
-       FROM admin WHERE id = ${id}
-    `);
-    const rows = result as any[];
-    if (rows.length === 0) return null;
-    return this.mapToDomain(rows[0]);
+    const record = await this.prisma.guardian.findUnique({
+      where: { id },
+      include: { userAdminRoles: { include: { role: true } } },
+    });
+    return record?.userAdminRoles.length ? this.mapToDomain(record) : null;
   }
 
   async findByEmail(email: string): Promise<TeamMember | null> {
-    const result = await this.prisma.$queryRaw(sql`
-      SELECT id, email, roles, is_active as "isActive", mfa_enabled as "mfaEnabled",
-              last_login_at as "lastLoginAt", created_at as "createdAt", updated_at as "updatedAt"
-       FROM admin WHERE email = ${email}
-    `);
-    const rows = result as any[];
-    if (rows.length === 0) return null;
-    return this.mapToDomain(rows[0]);
+    const record = await this.prisma.guardian.findFirst({
+      where: { email },
+      include: { userAdminRoles: { include: { role: true } } },
+    });
+    return record ? this.mapToDomain(record) : null;
   }
 
   async create(data: CreateTeamMemberInput): Promise<TeamMember> {
-    const result = await this.prisma.$queryRaw(sql`
-      INSERT INTO admin (email, password_hash, roles, family_id, is_active, mfa_enabled, created_at, updated_at)
-      VALUES (${data.email}, ${data.passwordHash}, ${JSON.stringify(data.roles)}, ${data.familyId}, true, false, NOW(), NOW())
-      RETURNING id, email, roles, is_active as "isActive", mfa_enabled as "mfaEnabled",
-                last_login_at as "lastLoginAt", created_at as "createdAt", updated_at as "updatedAt"
-    `);
-    return this.mapToDomain((result as any[])[0]);
+    const roleIds = await this.resolveRoleIds(data.roles);
+    const record = await this.prisma.$transaction(async (transaction) => {
+      const user = await transaction.guardian.create({
+        data: { email: data.email, emailVerified: false, status: 'active' },
+      });
+      if (roleIds.length > 0) {
+        await transaction.userAdminRole.createMany({
+          data: roleIds.map((roleId) => ({ userId: user.id, roleId })),
+        });
+      }
+      return transaction.guardian.findUniqueOrThrow({
+        where: { id: user.id },
+        include: { userAdminRoles: { include: { role: true } } },
+      });
+    });
+    return this.mapToDomain(record);
   }
 
   async update(id: string, data: UpdateTeamMemberInput): Promise<TeamMember> {
-    const setParts: any[] = [];
-
-    if (data.roles !== undefined) {
-      setParts.push(sql`roles = ${JSON.stringify(data.roles)}`);
-    }
-    if (data.isActive !== undefined) {
-      setParts.push(sql`is_active = ${data.isActive}`);
-    }
-    if (data.mfaEnabled !== undefined) {
-      setParts.push(sql`mfa_enabled = ${data.mfaEnabled}`);
-    }
-    if (data.mfaSecret !== undefined) {
-      setParts.push(sql`mfa_secret = ${data.mfaSecret}`);
-    }
-
-    setParts.push(sql`updated_at = NOW()`);
-
-    const result = await this.prisma.$queryRaw(sql`
-      UPDATE admin SET ${sql.join(setParts, ', ')}
-      WHERE id = ${id}
-      RETURNING id, email, roles, is_active as "isActive", mfa_enabled as "mfaEnabled",
-                last_login_at as "lastLoginAt", created_at as "createdAt", updated_at as "updatedAt"
-    `);
-    const rows = result as any[];
-    if (rows.length === 0) return null as any;
-    return this.mapToDomain(rows[0]);
+    const roleIds = data.roles === undefined ? undefined : await this.resolveRoleIds(data.roles);
+    const record = await this.prisma.$transaction(async (transaction) => {
+      const user = await transaction.guardian.update({
+        where: { id },
+        data: {
+          ...(data.isActive !== undefined && { status: data.isActive ? 'active' : 'suspended' }),
+          ...(data.mfaEnabled !== undefined && { mfaEnabled: data.mfaEnabled }),
+          ...(data.mfaSecret !== undefined && { mfaSecret: data.mfaSecret }),
+        },
+      });
+      if (roleIds !== undefined) {
+        await transaction.userAdminRole.deleteMany({ where: { userId: id } });
+        if (roleIds.length > 0) {
+          await transaction.userAdminRole.createMany({
+            data: roleIds.map((roleId) => ({ userId: id, roleId })),
+          });
+        }
+      }
+      return transaction.guardian.findUniqueOrThrow({
+        where: { id: user.id },
+        include: { userAdminRoles: { include: { role: true } } },
+      });
+    });
+    return this.mapToDomain(record);
   }
 
   async deactivate(id: string): Promise<void> {
-    await this.prisma.$queryRaw(sql`
-      UPDATE admin SET is_active = false, updated_at = NOW() WHERE id = ${id}
-    `);
+    await this.prisma.guardian.update({ where: { id }, data: { status: 'suspended' } });
   }
 
   async reactivate(id: string): Promise<void> {
-    await this.prisma.$queryRaw(sql`
-      UPDATE admin SET is_active = true, updated_at = NOW() WHERE id = ${id}
-    `);
+    await this.prisma.guardian.update({ where: { id }, data: { status: 'active' } });
   }
 
-  async revokeAllSessions(guardianId: string): Promise<void> {
-    await this.prisma.$queryRaw(sql`
-      UPDATE admin_session SET revoked_at = NOW() WHERE guardian_id = ${guardianId} AND revoked_at IS NULL
-    `);
+  private async resolveRoleIds(roles: string[]): Promise<string[]> {
+    const records = await this.prisma.adminRole.findMany({
+      where: { name: { in: roles } },
+      select: { id: true, name: true },
+    });
+    if (records.length !== new Set(roles).size) {
+      const found = new Set(records.map((role) => role.name));
+      const unknownRoles = roles.filter((role) => !found.has(role));
+      throw new BadRequestException(`Unknown admin role(s): ${unknownRoles.join(', ')}`);
+    }
+    return records.map((role) => role.id);
   }
 
   private mapToDomain(record: any): TeamMember {
     return {
       id: record.id,
       email: record.email,
-      roles: typeof record.roles === 'string' ? JSON.parse(record.roles) : record.roles,
-      isActive: record.isActive,
+      roles: record.userAdminRoles.map((assignment: { role: { name: string } }) => assignment.role.name),
+      isActive: record.status === 'active',
       mfaEnabled: record.mfaEnabled,
-      lastLoginAt: record.lastLoginAt,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
     };

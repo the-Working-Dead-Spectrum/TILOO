@@ -72,7 +72,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
-import { authApi, ApiError } from '~/utils/api';
+import { authApi, setMfaProof, ApiError } from '~/utils/api';
 
 const authStore = useAuthStore();
 
@@ -114,14 +114,11 @@ onMounted(async () => {
       return;
     }
 
-    const userRes = await authApi.sync({
-      firebaseUid: guardianId,
-      email: guardianEmail,
-    });
-    mfaEnabled.value = userRes.user?.mfaEnabled === true;
+    const userProfile = await authApi.profile();
+    mfaEnabled.value = userProfile.mfaEnabled;
 
     if (!mfaEnabled.value) {
-      const setupRes = await authApi.mfaSetup({ email: guardianEmail });
+      const setupRes = await authApi.mfaSetup();
       qrCodeUrl.value = setupRes.qrCodeUrl;
       secret.value = setupRes.secret;
     }
@@ -136,20 +133,19 @@ async function handleVerify() {
   verifying.value = true;
   verifyError.value = null;
 
-  const guardianId = authStore.guardianId;
-  if (!guardianId || !secret.value) {
+  if (!secret.value) {
     verifyError.value = 'Données de configuration manquantes. Veuillez recommencer la configuration.';
     verifying.value = false;
     return;
   }
 
   try {
-    await authApi.mfaEnable({
-      userId: guardianId,
-      secret: secret.value,
+    const result = await authApi.mfaEnable({
       token: verificationToken.value,
     });
     mfaEnabled.value = true;
+    setMfaProof(result.proof, result.expiresAt);
+    if (authStore.guardian) authStore.guardian.mfaEnabled = true;
     verificationToken.value = '';
   } catch (e) {
     verifyError.value = mapErrorMessage(e);

@@ -1,4 +1,5 @@
 import { Injectable, Inject } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 import type {
   TeamRepository,
   TeamMember,
@@ -6,7 +7,6 @@ import type {
   CreateTeamMemberInput,
   UpdateTeamMemberInput,
 } from '../domain/interfaces.js';
-import type { UserRepository } from '../../identity/domain/interfaces.js';
 import {
   AdminNotFoundException,
   InactiveAdminException,
@@ -16,7 +16,6 @@ import {
 export class TeamService {
   constructor(
     @Inject('TeamRepository') private readonly teamRepository: TeamRepository,
-    @Inject('UserRepository') private readonly userRepository: UserRepository,
   ) {}
 
   async listMembers(filters: TeamFilter): Promise<TeamMember[]> {
@@ -34,7 +33,10 @@ export class TeamService {
   async invite(input: CreateTeamMemberInput): Promise<TeamMember> {
     const existing = await this.teamRepository.findByEmail(input.email);
     if (existing) {
-      throw new Error(`Un administrateur avec l'email ${input.email} existe d\u00e9j\u00e0.`);
+      if (existing.roles.length > 0) {
+        throw new ConflictException(`Un administrateur avec l'email ${input.email} existe d\u00e9j\u00e0.`);
+      }
+      return this.teamRepository.update(existing.id, { roles: input.roles });
     }
     return this.teamRepository.create(input);
   }
@@ -55,14 +57,7 @@ export class TeamService {
     if (!existing.isActive) {
       throw new InactiveAdminException();
     }
-    // Deactivate on both the admin table and the Guardian table
-    // so that login (which reads Guardian) also reflects the deactivation.
     await this.teamRepository.deactivate(id);
-    await this.userRepository.update({
-      where: { id },
-      data: { status: 'suspended' },
-    });
-    await this.teamRepository.revokeAllSessions(id);
   }
 
   async reactivate(id: string): Promise<void> {
@@ -71,9 +66,5 @@ export class TeamService {
       throw new AdminNotFoundException('Administrateur', id);
     }
     await this.teamRepository.reactivate(id);
-    await this.userRepository.update({
-      where: { id },
-      data: { status: 'active' },
-    });
   }
 }

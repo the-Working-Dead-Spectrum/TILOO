@@ -6,8 +6,9 @@ import { PrismaService } from '../../../shared/infrastructure/database/prisma.se
 const mockPrismaTimeGrant = {
   findMany: vi.fn(),
   create: vi.fn(),
-  update: vi.fn(),
-  delete: vi.fn(),
+  updateMany: vi.fn(),
+  findUniqueOrThrow: vi.fn(),
+  deleteMany: vi.fn(),
 };
 
 const mockPrismaUsageSession = {
@@ -16,9 +17,14 @@ const mockPrismaUsageSession = {
   update: vi.fn(),
 };
 
+const mockPrismaChild = { findFirst: vi.fn() };
+const mockPrismaDevice = { findFirst: vi.fn() };
+
 const mockPrismaService = {
   timeGrant: mockPrismaTimeGrant,
   usageSession: mockPrismaUsageSession,
+  child: mockPrismaChild,
+  device: mockPrismaDevice,
   $connect: vi.fn(),
   $disconnect: vi.fn(),
 } as unknown as PrismaService;
@@ -28,6 +34,7 @@ describe('PrismaTimeGrantRepository', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockPrismaChild.findFirst.mockResolvedValue({ id: 'child-1' });
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -47,9 +54,11 @@ describe('PrismaTimeGrantRepository', () => {
       ];
       mockPrismaTimeGrant.findMany.mockResolvedValue(records);
 
-      const result = await repository.findByChild('child-1');
+      const result = await repository.findByChild('child-1', 'fam-1');
 
-      expect(mockPrismaTimeGrant.findMany).toHaveBeenCalledWith({ where: { childId: 'child-1' } });
+      expect(mockPrismaTimeGrant.findMany).toHaveBeenCalledWith({
+        where: { childId: 'child-1', child: { familyId: 'fam-1' } },
+      });
       expect(result).toHaveLength(2);
       expect(result[0].minutes).toBe(60);
       expect(result[1].isUsed).toBe(true);
@@ -58,7 +67,7 @@ describe('PrismaTimeGrantRepository', () => {
     it('should return an empty array when no grants', async () => {
       mockPrismaTimeGrant.findMany.mockResolvedValue([]);
 
-      const result = await repository.findByChild('child-empty');
+      const result = await repository.findByChild('child-empty', 'fam-1');
 
       expect(result).toEqual([]);
     });
@@ -70,7 +79,7 @@ describe('PrismaTimeGrantRepository', () => {
       const created = { id: 'grant-new', childId: 'child-1', grantedBy: 'guardian-1', minutes: 45, expiresAt: new Date('2026-01-02'), isUsed: false, createdAt: new Date('2026-01-01') };
       mockPrismaTimeGrant.create.mockResolvedValue(created);
 
-      const result = await repository.create(input);
+      const result = await repository.create(input, 'fam-1');
 
       expect(mockPrismaTimeGrant.create).toHaveBeenCalledWith({
         data: { childId: 'child-1', grantedBy: 'guardian-1', minutes: 45, expiresAt: new Date('2026-01-02') },
@@ -83,15 +92,16 @@ describe('PrismaTimeGrantRepository', () => {
   describe('update', () => {
     it('should update and return a time grant', async () => {
       const updated = { id: 'grant-1', childId: 'child-1', grantedBy: 'guardian-1', minutes: 90, expiresAt: new Date('2026-01-03'), isUsed: true, createdAt: new Date('2026-01-01') };
-      mockPrismaTimeGrant.update.mockResolvedValue(updated);
+      mockPrismaTimeGrant.updateMany.mockResolvedValue({ count: 1 });
+      mockPrismaTimeGrant.findUniqueOrThrow.mockResolvedValue(updated);
 
-      const result = await repository.update({
-        where: { id: 'grant-1' },
-        data: { minutes: 90, isUsed: true },
-      });
+      const result = await repository.update('grant-1', {
+        minutes: 90,
+        isUsed: true,
+      }, 'fam-1');
 
-      expect(mockPrismaTimeGrant.update).toHaveBeenCalledWith({
-        where: { id: 'grant-1' },
+      expect(mockPrismaTimeGrant.updateMany).toHaveBeenCalledWith({
+        where: { id: 'grant-1', child: { familyId: 'fam-1' } },
         data: { minutes: 90, expiresAt: undefined, isUsed: true },
       });
       expect(result.minutes).toBe(90);
@@ -101,11 +111,13 @@ describe('PrismaTimeGrantRepository', () => {
 
   describe('delete', () => {
     it('should delete a time grant', async () => {
-      mockPrismaTimeGrant.delete.mockResolvedValue({});
+      mockPrismaTimeGrant.deleteMany.mockResolvedValue({ count: 1 });
 
-      await repository.delete('grant-1');
+      await repository.delete('grant-1', 'fam-1');
 
-      expect(mockPrismaTimeGrant.delete).toHaveBeenCalledWith({ where: { id: 'grant-1' } });
+      expect(mockPrismaTimeGrant.deleteMany).toHaveBeenCalledWith({
+        where: { id: 'grant-1', child: { familyId: 'fam-1' } },
+      });
     });
   });
 });
@@ -115,6 +127,8 @@ describe('PrismaUsageSessionRepository', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockPrismaChild.findFirst.mockResolvedValue({ id: 'child-1' });
+    mockPrismaDevice.findFirst.mockResolvedValue({ id: 'device-1' });
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -134,9 +148,11 @@ describe('PrismaUsageSessionRepository', () => {
       ];
       mockPrismaUsageSession.findMany.mockResolvedValue(records);
 
-      const result = await repository.findByChild('child-1');
+      const result = await repository.findByChild('child-1', 'fam-1');
 
-      expect(mockPrismaUsageSession.findMany).toHaveBeenCalledWith({ where: { childId: 'child-1' } });
+      expect(mockPrismaUsageSession.findMany).toHaveBeenCalledWith({
+        where: { childId: 'child-1', child: { familyId: 'fam-1' } },
+      });
       expect(result).toHaveLength(2);
       expect(result[0].appName).toBe('App A');
       expect(result[1].appName).toBeUndefined();
@@ -146,7 +162,7 @@ describe('PrismaUsageSessionRepository', () => {
     it('should return an empty array when no sessions', async () => {
       mockPrismaUsageSession.findMany.mockResolvedValue([]);
 
-      const result = await repository.findByChild('child-empty');
+      const result = await repository.findByChild('child-empty', 'fam-1');
 
       expect(result).toEqual([]);
     });
@@ -159,16 +175,18 @@ describe('PrismaUsageSessionRepository', () => {
       ];
       mockPrismaUsageSession.findMany.mockResolvedValue(records);
 
-      const result = await repository.findByDevice('device-1');
+      const result = await repository.findByDevice('device-1', 'fam-1');
 
-      expect(mockPrismaUsageSession.findMany).toHaveBeenCalledWith({ where: { deviceId: 'device-1' } });
+      expect(mockPrismaUsageSession.findMany).toHaveBeenCalledWith({
+        where: { deviceId: 'device-1', device: { familyId: 'fam-1' }, child: { familyId: 'fam-1' } },
+      });
       expect(result).toHaveLength(1);
     });
 
     it('should return an empty array when no sessions', async () => {
       mockPrismaUsageSession.findMany.mockResolvedValue([]);
 
-      const result = await repository.findByDevice('device-empty');
+      const result = await repository.findByDevice('device-empty', 'fam-1');
 
       expect(result).toEqual([]);
     });
@@ -180,7 +198,7 @@ describe('PrismaUsageSessionRepository', () => {
       const created = { id: 'session-new', childId: 'child-1', deviceId: 'device-1', appName: 'App B', startAt: new Date('2026-01-01T10:00:00Z'), endAt: new Date('2026-01-01T11:00:00Z'), duration: 60, createdAt: new Date() };
       mockPrismaUsageSession.create.mockResolvedValue(created);
 
-      const result = await repository.create(input);
+      const result = await repository.create(input, 'fam-1');
 
       expect(mockPrismaUsageSession.create).toHaveBeenCalledWith({
         data: { childId: 'child-1', deviceId: 'device-1', appName: 'App B', startAt: new Date('2026-01-01T10:00:00Z'), endAt: new Date('2026-01-01T11:00:00Z'), duration: 60 },

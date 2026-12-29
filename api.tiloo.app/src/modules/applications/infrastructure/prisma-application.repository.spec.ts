@@ -6,8 +6,9 @@ import { PrismaService } from '../../../shared/infrastructure/database/prisma.se
 const mockPrismaAppRule = {
   findMany: vi.fn(),
   create: vi.fn(),
-  update: vi.fn(),
-  delete: vi.fn(),
+  updateMany: vi.fn(),
+  findUniqueOrThrow: vi.fn(),
+  deleteMany: vi.fn(),
 };
 
 const mockPrismaInstalledApp = {
@@ -17,9 +18,14 @@ const mockPrismaInstalledApp = {
   update: vi.fn(),
 };
 
+const mockPrismaPolicy = { findFirst: vi.fn() };
+const mockPrismaDevice = { findFirst: vi.fn() };
+
 const mockPrismaService = {
   appRule: mockPrismaAppRule,
   installedApp: mockPrismaInstalledApp,
+  policy: mockPrismaPolicy,
+  device: mockPrismaDevice,
   $connect: vi.fn(),
   $disconnect: vi.fn(),
 } as unknown as PrismaService;
@@ -29,6 +35,8 @@ describe('PrismaAppRuleRepository', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockPrismaPolicy.findFirst.mockResolvedValue({ id: 'pol-1' });
+    mockPrismaDevice.findFirst.mockResolvedValue({ id: 'device-1' });
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -48,9 +56,11 @@ describe('PrismaAppRuleRepository', () => {
       ];
       mockPrismaAppRule.findMany.mockResolvedValue(records);
 
-      const result = await repository.findByChild('child-1');
+      const result = await repository.findByChild('child-1', 'fam-1');
 
-      expect(mockPrismaAppRule.findMany).toHaveBeenCalledWith({ where: { childId: 'child-1' } });
+      expect(mockPrismaAppRule.findMany).toHaveBeenCalledWith({
+        where: { childId: 'child-1', child: { familyId: 'fam-1' } },
+      });
       expect(result).toHaveLength(2);
       expect(result[0].appName).toBe('App A');
       expect(result[1].packageName).toBeUndefined();
@@ -60,7 +70,7 @@ describe('PrismaAppRuleRepository', () => {
     it('should return an empty array when no rules', async () => {
       mockPrismaAppRule.findMany.mockResolvedValue([]);
 
-      const result = await repository.findByChild('child-empty');
+      const result = await repository.findByChild('child-empty', 'fam-1');
 
       expect(result).toEqual([]);
     });
@@ -82,7 +92,11 @@ describe('PrismaAppRuleRepository', () => {
       };
       mockPrismaAppRule.create.mockResolvedValue(created);
 
-      const result = await repository.create(input);
+      const result = await repository.create(input, 'fam-1');
+
+      expect(mockPrismaPolicy.findFirst).toHaveBeenCalledWith({
+        where: { id: 'pol-1', childId: 'child-1', familyId: 'fam-1' },
+      });
 
       expect(mockPrismaAppRule.create).toHaveBeenCalledWith({
         data: {
@@ -112,15 +126,16 @@ describe('PrismaAppRuleRepository', () => {
         createdAt: new Date('2026-01-01'),
         updatedAt: new Date('2026-01-03'),
       };
-      mockPrismaAppRule.update.mockResolvedValue(updated);
+      mockPrismaAppRule.updateMany.mockResolvedValue({ count: 1 });
+      mockPrismaAppRule.findUniqueOrThrow.mockResolvedValue(updated);
 
-      const result = await repository.update({
-        where: { id: 'rule-1' },
-        data: { appName: 'App Modifiée', dailyLimit: 120 },
-      });
+      const result = await repository.update('rule-1', {
+        appName: 'App Modifiée',
+        dailyLimit: 120,
+      }, 'fam-1');
 
-      expect(mockPrismaAppRule.update).toHaveBeenCalledWith({
-        where: { id: 'rule-1' },
+      expect(mockPrismaAppRule.updateMany).toHaveBeenCalledWith({
+        where: { id: 'rule-1', child: { familyId: 'fam-1' } },
         data: { appName: 'App Modifiée', packageName: undefined, state: undefined, dailyLimit: 120 },
       });
       expect(result.appName).toBe('App Modifiée');
@@ -129,11 +144,13 @@ describe('PrismaAppRuleRepository', () => {
 
   describe('delete', () => {
     it('should delete an app rule', async () => {
-      mockPrismaAppRule.delete.mockResolvedValue({});
+      mockPrismaAppRule.deleteMany.mockResolvedValue({ count: 1 });
 
-      await repository.delete('rule-1');
+      await repository.delete('rule-1', 'fam-1');
 
-      expect(mockPrismaAppRule.delete).toHaveBeenCalledWith({ where: { id: 'rule-1' } });
+      expect(mockPrismaAppRule.deleteMany).toHaveBeenCalledWith({
+        where: { id: 'rule-1', child: { familyId: 'fam-1' } },
+      });
     });
   });
 });
@@ -162,9 +179,11 @@ describe('PrismaInstalledAppRepository', () => {
       ];
       mockPrismaInstalledApp.findMany.mockResolvedValue(records);
 
-      const result = await repository.findByDevice('device-1');
+      const result = await repository.findByDevice('device-1', 'fam-1');
 
-      expect(mockPrismaInstalledApp.findMany).toHaveBeenCalledWith({ where: { deviceId: 'device-1' } });
+      expect(mockPrismaInstalledApp.findMany).toHaveBeenCalledWith({
+        where: { deviceId: 'device-1', device: { familyId: 'fam-1' } },
+      });
       expect(result).toHaveLength(2);
       expect(result[0].appName).toBe('App X');
     });
@@ -172,7 +191,7 @@ describe('PrismaInstalledAppRepository', () => {
     it('should return an empty array when no installed apps', async () => {
       mockPrismaInstalledApp.findMany.mockResolvedValue([]);
 
-      const result = await repository.findByDevice('device-empty');
+      const result = await repository.findByDevice('device-empty', 'fam-1');
 
       expect(result).toEqual([]);
     });
@@ -192,7 +211,7 @@ describe('PrismaInstalledAppRepository', () => {
       };
       mockPrismaInstalledApp.create.mockResolvedValue(created);
 
-      const result = await repository.create(input);
+      const result = await repository.create(input, 'fam-1');
 
       expect(mockPrismaInstalledApp.create).toHaveBeenCalledWith({
         data: { deviceId: 'device-1', appName: 'Nouvelle App', packageName: 'com.app.new', isLaunchable: true, firstSeenAt: expect.any(Date), lastSeenAt: expect.any(Date) },
@@ -230,10 +249,14 @@ describe('PrismaInstalledAppRepository', () => {
         appName: 'Nouvelle App',
         packageName: 'com.app.new',
         isLaunchable: true,
-      });
+      }, 'fam-1');
 
       expect(mockPrismaInstalledApp.findFirst).toHaveBeenCalledWith({
-        where: { deviceId: 'device-1', packageName: 'com.app.new' },
+        where: {
+          deviceId: 'device-1',
+          packageName: 'com.app.new',
+          device: { familyId: 'fam-1' },
+        },
       });
       expect(mockPrismaInstalledApp.update).toHaveBeenCalledWith({
         where: { id: 'installed-1' },
@@ -260,7 +283,7 @@ describe('PrismaInstalledAppRepository', () => {
         appName: 'Nouvelle App',
         packageName: 'com.app.new',
         isLaunchable: true,
-      });
+      }, 'fam-1');
 
       expect(mockPrismaInstalledApp.create).toHaveBeenCalledWith({
         data: { deviceId: 'device-1', appName: 'Nouvelle App', packageName: 'com.app.new', isLaunchable: true, firstSeenAt: expect.any(Date), lastSeenAt: expect.any(Date) },

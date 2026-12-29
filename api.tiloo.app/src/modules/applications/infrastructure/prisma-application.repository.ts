@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 import type {
   AppRuleRepository,
@@ -15,18 +15,28 @@ import type {
 export class PrismaAppRuleRepository implements AppRuleRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findByChild(childId: string): Promise<AppRule[]> {
-    const records = await this.prisma.appRule.findMany({ where: { childId } });
+  async findByChild(childId: string, familyId: string): Promise<AppRule[]> {
+    const records = await this.prisma.appRule.findMany({
+      where: { childId, child: { familyId } },
+    });
     return records.map((record) => this.mapToDomain(record));
   }
 
-  async findByDevice(deviceId: string): Promise<AppRule[]> {
-    // AppRule schema has no deviceId field; filtering by childId instead.
-    const records = await this.prisma.appRule.findMany({ where: { childId: deviceId } });
+  async findByDevice(deviceId: string, familyId: string): Promise<AppRule[]> {
+    const records = await this.prisma.appRule.findMany({
+      where: { child: { familyId, devices: { some: { deviceId } } } },
+    });
     return records.map((record) => this.mapToDomain(record));
   }
 
-  async create(data: CreateAppRuleInput): Promise<AppRule> {
+  async create(data: CreateAppRuleInput, familyId: string): Promise<AppRule> {
+    const policy = await this.prisma.policy.findFirst({
+      where: { id: data.policyId, childId: data.childId, familyId },
+    });
+    if (!policy) {
+      throw new NotFoundException('Policy not found for this child');
+    }
+
     const record = await this.prisma.appRule.create({
       data: {
         policyId: data.policyId,
@@ -40,21 +50,26 @@ export class PrismaAppRuleRepository implements AppRuleRepository {
     return this.mapToDomain(record);
   }
 
-  async update(args: { where: { id: string }; data: UpdateAppRuleInput }): Promise<AppRule> {
-    const record = await this.prisma.appRule.update({
-      where: { id: args.where.id },
+  async update(id: string, data: UpdateAppRuleInput, familyId: string): Promise<AppRule> {
+    const result = await this.prisma.appRule.updateMany({
+      where: { id, child: { familyId } },
       data: {
-        appName: args.data.appName ?? undefined,
-        packageName: args.data.packageName ?? undefined,
-        state: args.data.state ?? undefined,
-        dailyLimit: args.data.dailyLimit ?? undefined,
+        appName: data.appName ?? undefined,
+        packageName: data.packageName ?? undefined,
+        state: data.state ?? undefined,
+        dailyLimit: data.dailyLimit ?? undefined,
       },
     });
+    if (result.count === 0) throw new NotFoundException('App rule not found');
+    const record = await this.prisma.appRule.findUniqueOrThrow({ where: { id } });
     return this.mapToDomain(record);
   }
 
-  async delete(id: string): Promise<void> {
-    await this.prisma.appRule.delete({ where: { id } });
+  async delete(id: string, familyId: string): Promise<void> {
+    const result = await this.prisma.appRule.deleteMany({
+      where: { id, child: { familyId } },
+    });
+    if (result.count === 0) throw new NotFoundException('App rule not found');
   }
 
   private mapToDomain(record: any): AppRule {
@@ -76,12 +91,15 @@ export class PrismaAppRuleRepository implements AppRuleRepository {
 export class PrismaInstalledAppRepository implements InstalledAppRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findByDevice(deviceId: string): Promise<InstalledApp[]> {
-    const records = await this.prisma.installedApp.findMany({ where: { deviceId } });
+  async findByDevice(deviceId: string, familyId: string): Promise<InstalledApp[]> {
+    const records = await this.prisma.installedApp.findMany({
+      where: { deviceId, device: { familyId } },
+    });
     return records.map((record) => this.mapToDomain(record));
   }
 
-  async create(data: CreateInstalledAppInput): Promise<InstalledApp> {
+  async create(data: CreateInstalledAppInput, familyId: string): Promise<InstalledApp> {
+    await this.assertDeviceBelongsToFamily(data.deviceId, familyId);
     const record = await this.prisma.installedApp.create({
       data: {
         deviceId: data.deviceId,
@@ -95,9 +113,14 @@ export class PrismaInstalledAppRepository implements InstalledAppRepository {
     return this.mapToDomain(record);
   }
 
-  async upsert(data: UpsertInstalledAppInput): Promise<InstalledApp> {
+  async upsert(data: UpsertInstalledAppInput, familyId: string): Promise<InstalledApp> {
+    await this.assertDeviceBelongsToFamily(data.deviceId, familyId);
     const existing = await this.prisma.installedApp.findFirst({
-      where: { deviceId: data.deviceId, packageName: data.packageName },
+      where: {
+        deviceId: data.deviceId,
+        packageName: data.packageName,
+        device: { familyId },
+      },
     });
     if (existing) {
       const record = await this.prisma.installedApp.update({
@@ -133,5 +156,13 @@ export class PrismaInstalledAppRepository implements InstalledAppRepository {
       firstSeenAt: record.firstSeenAt,
       lastSeenAt: record.lastSeenAt,
     };
+  }
+
+  private async assertDeviceBelongsToFamily(deviceId: string, familyId: string): Promise<void> {
+    const device = await this.prisma.device.findFirst({
+      where: { id: deviceId, familyId },
+      select: { id: true },
+    });
+    if (!device) throw new NotFoundException('Device not found');
   }
 }

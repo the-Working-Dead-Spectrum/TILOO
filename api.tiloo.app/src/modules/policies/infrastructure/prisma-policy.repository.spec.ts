@@ -9,9 +9,11 @@ const mockPrismaPolicy = {
   create: vi.fn(),
   update: vi.fn(),
 };
+const mockPrismaChild = { findFirst: vi.fn() };
 
 const mockPrismaService = {
   policy: mockPrismaPolicy,
+  child: mockPrismaChild,
   $connect: vi.fn(),
   $disconnect: vi.fn(),
 } as unknown as PrismaService;
@@ -21,6 +23,7 @@ describe('PrismaPolicyRepository', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockPrismaChild.findFirst.mockResolvedValue({ id: 'child-1' });
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -46,10 +49,10 @@ describe('PrismaPolicyRepository', () => {
       };
       mockPrismaPolicy.findFirst.mockResolvedValue(record);
 
-      const result = await repository.findCurrentByChild('child-1');
+      const result = await repository.findCurrentByChild('child-1', 'fam-1');
 
       expect(mockPrismaPolicy.findFirst).toHaveBeenCalledWith({
-        where: { childId: 'child-1', status: 'PUBLISHED' },
+        where: { childId: 'child-1', familyId: 'fam-1', status: 'PUBLISHED' },
         orderBy: { version: 'desc' },
       });
       expect(result?.version).toBe(3);
@@ -59,7 +62,7 @@ describe('PrismaPolicyRepository', () => {
     it('should return null when no published policy', async () => {
       mockPrismaPolicy.findFirst.mockResolvedValue(null);
 
-      const result = await repository.findCurrentByChild('child-1');
+      const result = await repository.findCurrentByChild('child-1', 'fam-1');
 
       expect(result).toBeNull();
     });
@@ -77,19 +80,19 @@ describe('PrismaPolicyRepository', () => {
         createdAt: new Date('2026-01-01'),
         updatedAt: new Date('2026-01-01'),
       };
-      mockPrismaPolicy.findUnique.mockResolvedValue(record);
+      mockPrismaPolicy.findFirst.mockResolvedValue(record);
 
-      const result = await repository.findById('policy-1');
+      const result = await repository.findById('policy-1', 'fam-1');
 
-      expect(mockPrismaPolicy.findUnique).toHaveBeenCalledWith({ where: { id: 'policy-1' } });
+      expect(mockPrismaPolicy.findFirst).toHaveBeenCalledWith({ where: { id: 'policy-1', familyId: 'fam-1' } });
       expect(result?.id).toBe('policy-1');
       expect(result?.publishedAt).toBeUndefined();
     });
 
     it('should return null when not found', async () => {
-      mockPrismaPolicy.findUnique.mockResolvedValue(null);
+      mockPrismaPolicy.findFirst.mockResolvedValue(null);
 
-      const result = await repository.findById('unknown');
+      const result = await repository.findById('unknown', 'fam-1');
 
       expect(result).toBeNull();
     });
@@ -112,6 +115,10 @@ describe('PrismaPolicyRepository', () => {
 
       const result = await repository.create(input);
 
+      expect(mockPrismaChild.findFirst).toHaveBeenCalledWith({
+        where: { id: 'child-1', familyId: 'fam-1' },
+        select: { id: true },
+      });
       expect(mockPrismaPolicy.create).toHaveBeenCalledWith({
         data: { childId: 'child-1', familyId: 'fam-1', status: 'DRAFT', version: 1 },
       });
@@ -156,11 +163,11 @@ describe('PrismaPolicyRepository', () => {
       };
       mockPrismaPolicy.update.mockResolvedValue(updated);
 
-      const result = await repository.updateWithOptimisticLock('policy-1', 1, { status: 'PUBLISHED' });
+      const result = await repository.updateWithOptimisticLock('policy-1', 1, { status: 'PUBLISHED' }, 'fam-1');
 
       expect(mockPrismaPolicy.update).toHaveBeenCalledWith({
-        where: { id: 'policy-1', version: 1 },
-        data: { status: 'PUBLISHED', version: { increment: 1 } },
+        where: { id: 'policy-1', version: 1, familyId: 'fam-1' },
+        data: expect.objectContaining({ status: 'PUBLISHED', version: { increment: 1 }, publishedAt: expect.any(Date) }),
       });
       expect(result.version).toBe(2);
       expect(result.status).toBe('PUBLISHED');
@@ -179,12 +186,19 @@ describe('PrismaPolicyRepository', () => {
       };
       mockPrismaPolicy.update.mockResolvedValue(updated);
 
-      await repository.updateWithOptimisticLock('policy-1', 1, {});
+      await repository.updateWithOptimisticLock('policy-1', 1, {}, 'fam-1');
 
       expect(mockPrismaPolicy.update).toHaveBeenCalledWith({
-        where: { id: 'policy-1', version: 1 },
+        where: { id: 'policy-1', version: 1, familyId: 'fam-1' },
         data: { version: { increment: 1 } },
       });
     });
+  });
+
+  it('should refuse to create a policy for a child outside the family', async () => {
+    mockPrismaChild.findFirst.mockResolvedValue(null);
+
+    await expect(repository.create({ childId: 'child-outside', familyId: 'fam-1' })).rejects.toThrow('Child not found');
+    expect(mockPrismaPolicy.create).not.toHaveBeenCalled();
   });
 });

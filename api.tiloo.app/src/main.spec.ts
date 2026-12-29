@@ -3,6 +3,11 @@ import { SwaggerModule } from '@nestjs/swagger';
 import { NestFactory } from '@nestjs/core';
 
 const mockApp = {
+  get: vi.fn(() => ({ get: vi.fn(() => [
+    'http://localhost:3001',
+    'http://localhost:3002',
+    'http://localhost:3000',
+  ]) })),
   useGlobalFilters: vi.fn(),
   useGlobalPipes: vi.fn(),
   enableCors: vi.fn(),
@@ -81,5 +86,17 @@ describe('main.ts — Swagger gating (M-05)', () => {
     expect(NestFactory.create).toHaveBeenCalled();
     expect(mockApp.useGlobalFilters).toHaveBeenCalled();
     expect(mockApp.useGlobalPipes).toHaveBeenCalled();
+  });
+
+  it('should configure CORS with origins from application config', async () => {
+    await bootstrap();
+
+    expect(mockApp.enableCors).toHaveBeenCalledWith(expect.objectContaining({
+      origin: [
+        'http://localhost:3001',
+        'http://localhost:3002',
+        'http://localhost:3000',
+      ],
+    }));
   });
 });

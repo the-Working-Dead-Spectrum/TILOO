@@ -17,7 +17,6 @@ import {
   ContentFilterDto,
   CreateContentDto,
   UpdateContentDto,
-  PublishContentDto,
 } from './dtos/administration.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
 import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
@@ -109,7 +108,6 @@ export class ContentController {
   @RequirePermission(ADMIN_PERMISSIONS.CONTENT_PUBLISH)
   async publish(
     @Param('contentId') contentId: string,
-    @Body(new ValidationPipe()) dto: PublishContentDto,
     @Request() req: AuthenticatedRequest,
   ): Promise<ContentItemDto> {
     return this.contentService.publishContent(contentId, req.user!.sub);

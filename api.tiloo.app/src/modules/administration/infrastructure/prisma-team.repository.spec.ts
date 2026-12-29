@@ -3,17 +3,42 @@ import { vi } from 'vitest';
 import { PrismaTeamRepository } from './prisma-team.repository.js';
 import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 
-const mockQueryRaw = vi.fn();
-const mockQueryRawUnsafe = vi.fn();
-
+const mockGuardian = {
+  findMany: vi.fn(),
+  findUnique: vi.fn(),
+  findUniqueOrThrow: vi.fn(),
+  findFirst: vi.fn(),
+  create: vi.fn(),
+  update: vi.fn(),
+};
+const mockUserAdminRole = {
+  createMany: vi.fn(),
+  deleteMany: vi.fn(),
+};
+const mockAdminRole = { findMany: vi.fn() };
+const transaction = {
+  guardian: mockGuardian,
+  userAdminRole: mockUserAdminRole,
+};
 const mockPrismaService = {
-  $queryRaw: mockQueryRaw,
-  $queryRawUnsafe: mockQueryRawUnsafe,
+  guardian: mockGuardian,
+  userAdminRole: mockUserAdminRole,
+  adminRole: mockAdminRole,
+  $transaction: vi.fn((callback: (tx: typeof transaction) => unknown) => callback(transaction)),
   $connect: vi.fn(),
   $disconnect: vi.fn(),
 } as unknown as PrismaService & {
-  $queryRaw: ReturnType<typeof vi.fn>;
-  $queryRawUnsafe: ReturnType<typeof vi.fn>;
+  $transaction: ReturnType<typeof vi.fn>;
+};
+
+const memberRecord = {
+  id: 'user-1',
+  email: 'admin@tiloo.app',
+  status: 'active',
+  mfaEnabled: false,
+  createdAt: new Date('2026-01-01'),
+  updatedAt: new Date('2026-01-01'),
+  userAdminRoles: [{ role: { name: 'ADMIN' } }],
 };
 
 describe('PrismaTeamRepository', () => {
@@ -21,156 +46,53 @@ describe('PrismaTeamRepository', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
-
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PrismaTeamRepository,
         { provide: PrismaService, useValue: mockPrismaService },
       ],
     }).compile();
-
     repository = module.get<PrismaTeamRepository>(PrismaTeamRepository);
   });
 
-  describe('findAll', () => {
-    it('should return team members', async () => {
-      const rows = [
-        {
-          id: 't-1', email: 'a@tiloo.app', roles: JSON.stringify(['ADMIN']),
-          isActive: true, mfaEnabled: false, lastLoginAt: new Date(),
-          createdAt: new Date(), updatedAt: new Date(),
-        },
-      ];
-      mockPrismaService.$queryRaw.mockResolvedValue(rows);
+  it('lists only users with admin-role assignments and maps roles from the join table', async () => {
+    mockGuardian.findMany.mockResolvedValue([memberRecord]);
 
-      const result = await repository.findAll({});
+    const members = await repository.findAll({ isActive: true });
 
-      expect(mockPrismaService.$queryRaw).toHaveBeenCalled();
-      expect(result).toHaveLength(1);
-      expect(result[0].email).toBe('a@tiloo.app');
-      expect(result[0].roles).toEqual(['ADMIN']);
-    });
-
-    it('should filter by isActive', async () => {
-      mockPrismaService.$queryRaw.mockResolvedValue([]);
-
-      await repository.findAll({ isActive: true });
-
-      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string };
-      expect(call.query).toContain('is_active');
+    expect(mockGuardian.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { userAdminRoles: { some: {} }, status: 'active' },
+    }));
+    expect(members[0]).toMatchObject({
+      id: 'user-1',
+      email: 'admin@tiloo.app',
+      roles: ['ADMIN'],
+      isActive: true,
     });
   });
 
-  describe('findById', () => {
-    it('should return a member when found', async () => {
-      const row = {
-        id: 't-1', email: 'a@tiloo.app', roles: JSON.stringify(['ADMIN']),
-        isActive: true, mfaEnabled: false, lastLoginAt: new Date(),
-        createdAt: new Date(), updatedAt: new Date(),
-      };
-      mockPrismaService.$queryRaw.mockResolvedValue([row]);
+  it('creates an administrator on users and assigns roles transactionally', async () => {
+    mockAdminRole.findMany.mockResolvedValue([{ id: 'role-1', name: 'ADMIN' }]);
+    mockGuardian.create.mockResolvedValue({ id: 'user-1' });
+    mockGuardian.findUniqueOrThrow.mockResolvedValue(memberRecord);
 
-      const result = await repository.findById('t-1');
+    const member = await repository.create({ email: 'admin@tiloo.app', roles: ['ADMIN'] });
 
-      expect(result?.id).toBe('t-1');
-      expect(result?.email).toBe('a@tiloo.app');
+    expect(mockGuardian.create).toHaveBeenCalledWith({
+      data: { email: 'admin@tiloo.app', emailVerified: false, status: 'active' },
     });
-
-    it('should return null when not found', async () => {
-      mockPrismaService.$queryRaw.mockResolvedValue([]);
-
-      const result = await repository.findById('unknown');
-
-      expect(result).toBeNull();
+    expect(mockUserAdminRole.createMany).toHaveBeenCalledWith({
+      data: [{ userId: 'user-1', roleId: 'role-1' }],
     });
+    expect(member.roles).toEqual(['ADMIN']);
   });
 
-  describe('findByEmail', () => {
-    it('should return a member when found', async () => {
-      const row = {
-        id: 't-1', email: 'a@tiloo.app', roles: JSON.stringify(['ADMIN']),
-        isActive: true, mfaEnabled: false, lastLoginAt: new Date(),
-        createdAt: new Date(), updatedAt: new Date(),
-      };
-      mockPrismaService.$queryRaw.mockResolvedValue([row]);
+  it('rejects role names that are not configured in the database', async () => {
+    mockAdminRole.findMany.mockResolvedValue([]);
 
-      const result = await repository.findByEmail('a@tiloo.app');
-
-      expect(result?.email).toBe('a@tiloo.app');
-    });
-
-    it('should return null when not found', async () => {
-      mockPrismaService.$queryRaw.mockResolvedValue([]);
-
-      const result = await repository.findByEmail('unknown@tiloo.app');
-
-      expect(result).toBeNull();
-    });
+    await expect(repository.create({ email: 'admin@tiloo.app', roles: ['ROOT'] }))
+      .rejects.toThrow('Unknown admin role(s): ROOT');
+    expect(mockGuardian.create).not.toHaveBeenCalled();
   });
 
-  describe('create', () => {
-    it('should create and return a member', async () => {
-      const input = { email: 'a@tiloo.app', passwordHash: 'hash', roles: ['ADMIN'], familyId: 'f-1' };
-      const row = {
-        id: 't-new', email: 'a@tiloo.app', roles: JSON.stringify(['ADMIN']),
-        isActive: true, mfaEnabled: false, lastLoginAt: null,
-        createdAt: new Date(), updatedAt: new Date(),
-      };
-      mockPrismaService.$queryRaw.mockResolvedValue([row]);
-
-      const result = await repository.create(input);
-
-      expect(result.id).toBe('t-new');
-      expect(result.email).toBe('a@tiloo.app');
-    });
-  });
-
-  describe('update', () => {
-    it('should update and return a member', async () => {
-      const row = {
-        id: 't-1', email: 'a@tiloo.app', roles: JSON.stringify(['ADMIN', 'EDITOR']),
-        isActive: true, mfaEnabled: true, lastLoginAt: new Date(),
-        createdAt: new Date(), updatedAt: new Date(),
-      };
-      mockPrismaService.$queryRaw.mockResolvedValue([row]);
-
-      const result = await repository.update('t-1', { roles: ['ADMIN', 'EDITOR'], mfaEnabled: true });
-
-      expect(result.id).toBe('t-1');
-      expect(result.mfaEnabled).toBe(true);
-    });
-  });
-
-  describe('deactivate / reactivate', () => {
-    it('should deactivate a member', async () => {
-      mockPrismaService.$queryRaw.mockResolvedValue({});
-
-      await repository.deactivate('t-1');
-
-      expect(mockPrismaService.$queryRaw).toHaveBeenCalled();
-      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string };
-      expect(call.query).toContain('is_active = false');
-    });
-
-    it('should reactivate a member', async () => {
-      mockPrismaService.$queryRaw.mockResolvedValue({});
-
-      await repository.reactivate('t-1');
-
-      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string };
-      expect(call.query).toContain('is_active = true');
-    });
-  });
-
-  describe('revokeAllSessions', () => {
-    it('should revoke sessions for a guardian', async () => {
-      mockPrismaService.$queryRaw.mockResolvedValue({});
-
-      await repository.revokeAllSessions('g-1');
-
-      const call = mockPrismaService.$queryRaw.mock.calls[0][0] as { query: string };
-      expect(call.query).toContain('admin_session');
-      expect(call.query).toContain('revoked_at');
-    });
-  });
 });

@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppConfigModule } from './config/config.module.js';
@@ -17,6 +17,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { EducationModule } from './modules/education/education.module.js';
 import { AdministrationModule } from './modules/administration/administration.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
+import { DatabaseRequestContextMiddleware } from './shared/infrastructure/database/request-context.js';
 
 @Module({
   imports: [
@@ -62,4 +63,8 @@ import { AuditModule } from './modules/audit/audit.module.js';
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(DatabaseRequestContextMiddleware).forRoutes('*');
+  }
+}

@@ -17,6 +17,8 @@ interface SidebarGroup {
 
 const authStore = useAuthStore();
 const route = useRoute();
+const props = defineProps<{ isOpen: boolean }>();
+const emit = defineEmits<{ close: [] }>();
 
 const sidebarItems = computed(() => [
   {
@@ -48,8 +50,8 @@ const sidebarItems = computed(() => [
 
 const hasPermission = (permission?: string): boolean => {
   if (!permission) return true;
-  const role = authStore.guardianRole;
-  if (!role) return false;
+  const roles = authStore.guardianRoles;
+  if (roles.length === 0) return false;
   const rolePermissions: Record<string, string[]> = {
     super_administrator: ['*'],
     editeur: ['content:read', 'content:create', 'content:update', 'site:read', 'site:create', 'site:update', 'site:delete'],
@@ -58,9 +60,10 @@ const hasPermission = (permission?: string): boolean => {
     responsable_donnees: ['family:search', 'family:read', 'compliance:request:read', 'compliance:request:create', 'compliance:request:process', 'compliance:identity:verify', 'compliance:delete', 'compliance:retention:read', 'compliance:versions:manage', 'compliance:registry:read', 'compliance:incidents:read', 'compliance:providers:read'],
     exploitation: ['dashboard:read', 'operations:health:read', 'operations:sync:read', 'operations:notifications:read', 'operations:backups:read', 'operations:versions:read', 'operations:announcements:create'],
   };
-  const perms = rolePermissions[role] ?? [];
-  if (perms.includes('*')) return true;
-  return perms.includes(permission);
+  return roles.some((role) => {
+    const perms = rolePermissions[role] ?? [];
+    return perms.includes('*') || perms.includes(permission);
+  });
 };
 
 const isActive = (to: string): boolean => {
@@ -69,7 +72,10 @@ const isActive = (to: string): boolean => {
 </script>
 
 <template>
-  <aside class="sidebar fixed left-0 top-[64px] bottom-0 w-64 bg-surface-container-low border-r border-outline-variant/60 z-20 transform transition-transform duration-200" :class="{ '-translate-x-full': isSidebarCollapsed }">
+  <aside
+    class="sidebar fixed left-0 top-[64px] bottom-0 w-64 bg-surface-container-low border-r border-outline-variant/60 z-40 md:z-20 transform transition-transform duration-200"
+    :class="props.isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'"
+  >
     <div class="flex flex-col h-full">
       <!-- Logo -->
       <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-lg bg-surface-container-lowest border-b border-outline-variant/60">
@@ -90,20 +96,19 @@ const isActive = (to: string): boolean => {
               {{ group.group }}
             </h3>
             <ul>
-              <li
-                v-for="item of group.items"
-                v-if="item && hasPermission(item.permission)"
-                :key="item.to"
-              >
-                <NuxtLink
-                  :to="item.to"
-                  :class="{ 'bg-primary text-on-primary': isActive(item.to), 'text-on-surface-variant': !isActive(item.to) }"
-                  class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-lg font-label text-label-sm transition-colors hover:bg-surface-container-low"
-                >
-                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ item.icon }}</span>
-                  <span>{{ item.label }}</span>
-                </NuxtLink>
-              </li>
+              <template v-for="item of group.items" :key="item.to">
+                <li v-if="item && hasPermission(item.permission)">
+                  <NuxtLink
+                    :to="item.to"
+                    @click="emit('close')"
+                    :class="{ 'bg-primary text-on-primary': isActive(item.to), 'text-on-surface-variant': !isActive(item.to) }"
+                    class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-lg font-label text-label-sm transition-colors hover:bg-surface-container-low"
+                  >
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ item.icon }}</span>
+                    <span>{{ item.label }}</span>
+                  </NuxtLink>
+                </li>
+              </template>
             </ul>
           </div>
         </template>
@@ -131,26 +136,10 @@ const isActive = (to: string): boolean => {
     </div>
   </aside>
 
-  <!-- Overlay -->
-  <div v-if="isSidebarOpen" class="fixed inset-0 bg-black/50 z-10" @click="toggleSidebar"></div>
 </template>
-
-<script lang="ts">
-const isSidebarOpen = ref(false);
-const isSidebarCollapsed = computed(() => !isSidebarOpen.value);
-
-function toggleSidebar() {
-  isSidebarOpen.value = !isSidebarOpen.value;
-}
-</script>
 
 <style>
 .sidebar {
-  display: none;
-}
-@media (min-width: 1024px) {
-  .sidebar {
-    display: block;
-  }
+  display: block;
 }
 </style>

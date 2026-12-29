@@ -40,6 +40,13 @@ function getApiConfig(): { base: string; version: string } {
 }
 
 let idToken: string | null = null;
+let mfaProof: string | null = null;
+let mfaProofExpiresAt: number | null = null;
+
+interface ApiRequestOptions extends RequestInit {
+  params?: Record<string, string | number | boolean | undefined>;
+  allowEmptyResponse?: boolean;
+}
 
 export function setIdToken(token: string | null) {
   idToken = token;
@@ -49,29 +56,63 @@ export function getIdToken(): string | null {
   return idToken;
 }
 
+export function setMfaProof(proof: string | null, expiresAt?: string) {
+  const parsedExpiry = expiresAt ? Date.parse(expiresAt) : Number.NaN;
+  mfaProof = proof && Number.isFinite(parsedExpiry) ? proof : null;
+  mfaProofExpiresAt = mfaProof ? parsedExpiry : null;
+  if (typeof window !== 'undefined') {
+    if (mfaProof && mfaProofExpiresAt) {
+      sessionStorage.setItem('mfa_proof', mfaProof);
+      sessionStorage.setItem('mfa_proof_expires_at', String(mfaProofExpiresAt));
+    } else {
+      sessionStorage.removeItem('mfa_proof');
+      sessionStorage.removeItem('mfa_proof_expires_at');
+    }
+  }
+}
+
+export function getMfaProof(): string | null {
+  if (typeof window !== 'undefined' && !mfaProof) {
+    mfaProof = sessionStorage.getItem('mfa_proof');
+    const storedExpiry = sessionStorage.getItem('mfa_proof_expires_at');
+    mfaProofExpiresAt = storedExpiry ? Number(storedExpiry) : null;
+  }
+  if (
+    mfaProof &&
+    (mfaProofExpiresAt === null || !Number.isFinite(mfaProofExpiresAt) || mfaProofExpiresAt <= Date.now())
+  ) {
+    setMfaProof(null);
+  }
+  return mfaProof;
+}
+
 async function apiRequest<T>(
   path: string,
-  options: RequestInit = {}
+  options: ApiRequestOptions = {}
 ): Promise<T> {
   const { base, version } = getApiConfig();
-  const url = `${base}/api/${version}${path}`;
+  const { params, allowEmptyResponse, ...requestOptions } = options;
+  const url = new URL(`${base}/api/${version}${path}`);
+  for (const [key, value] of Object.entries(params ?? {})) {
+    if (value !== undefined) url.searchParams.set(key, String(value));
+  }
 
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...(options.headers as Record<string, string> | undefined)
-  };
+  const headers = new Headers(requestOptions.headers);
+  if (requestOptions.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
 
   // Inject Firebase ID Token as Bearer for authenticated endpoints
   if (idToken) {
-    headers['Authorization'] = `Bearer ${idToken}`;
+    headers.set('Authorization', `Bearer ${idToken}`);
   }
+  const proof = getMfaProof();
+  if (proof) headers.set('X-MFA-Proof', proof);
 
   const response = await fetch(url, {
-    headers,
-    ...options
+    ...requestOptions,
+    headers
   });
-
-  console.log(response);
 
   if (!response.ok) {
     let errorData: ErrorResponse = {
@@ -88,6 +129,14 @@ async function apiRequest<T>(
       // Ignore parsing errors
     }
 
+    if (errorData.code === 'MFA_PROOF_REQUIRED') {
+      setMfaProof(null);
+      if (typeof window !== 'undefined' && window.location.pathname.startsWith('/dashbord')) {
+        const redirect = encodeURIComponent(`${window.location.pathname}${window.location.search}`);
+        window.location.assign(`/mfa-verification?redirect=${redirect}`);
+      }
+    }
+
     throw new ApiError(
       errorData.detail || 'Une erreur est survenue.',
       errorData.status,
@@ -96,7 +145,27 @@ async function apiRequest<T>(
     );
   }
 
-  return response.json() as Promise<T>;
+  const responseText = await response.text();
+  if (!responseText) {
+    if (allowEmptyResponse || response.status === 204 || response.status === 205) {
+      return undefined as T;
+    }
+    throw new ApiError(
+      'Le serveur a renvoyé une réponse vide inattendue.',
+      response.status,
+      'EMPTY_RESPONSE',
+    );
+  }
+
+  try {
+    return JSON.parse(responseText) as T;
+  } catch {
+    throw new ApiError(
+      'Le serveur a renvoyé une réponse JSON invalide.',
+      response.status,
+      'INVALID_RESPONSE',
+    );
+  }
 }
 
 export const dashboardApi = {
@@ -122,13 +191,13 @@ export const dashboardApi = {
   // Éducation
   getEducationContents: () => apiRequest<EducationContentDto[]>('/admin/education'),
   createEducationContent: (dto: EducationContentDto) => apiRequest<EducationContentDto>('/admin/education', { method: 'POST', body: JSON.stringify(dto) }),
-  publishEducationContent: (contentId: string) => apiRequest<EducationContentDto>(`/admin/education/${encodeURIComponent(contentId)}/publish`, { method: 'POST', body: JSON.stringify({ rightsProof: '' }) }),
+  publishEducationContent: (contentId: string) => apiRequest<EducationContentDto>(`/admin/education/${encodeURIComponent(contentId)}/publish`, { method: 'POST' }),
   withdrawEducationContent: (contentId: string) => apiRequest<EducationContentDto>(`/admin/education/${encodeURIComponent(contentId)}/withdraw`, { method: 'POST' }),
 
   // Familles
-  searchFamilies: (search: string) => apiRequest<FamilyDto[]>('/admin/families/search', { method: 'GET', params: { search } }),
-  suspendFamily: (familyId: string) => apiRequest<FamilyDto>(`/admin/families/${encodeURIComponent(familyId)}/suspend`, { method: 'PATCH', body: JSON.stringify({ motif: 'Suspension administrateur' }) }),
-  reactivateFamily: (familyId: string) => apiRequest<FamilyDto>(`/admin/families/${encodeURIComponent(familyId)}/reactivate`, { method: 'PATCH', body: JSON.stringify({ motif: 'Réactivation administrateur' }) }),
+  searchFamilies: (search: string) => apiRequest<FamilyDto[]>('/admin/families', { method: 'GET', params: { search } }),
+  suspendFamily: (familyId: string) => apiRequest<void>(`/admin/families/${encodeURIComponent(familyId)}/suspend`, { method: 'PATCH', body: JSON.stringify({ motif: 'Suspension administrateur' }), allowEmptyResponse: true }),
+  reactivateFamily: (familyId: string) => apiRequest<void>(`/admin/families/${encodeURIComponent(familyId)}/reactivate`, { method: 'PATCH', body: JSON.stringify({ motif: 'Réactivation administrateur' }), allowEmptyResponse: true }),
 
   // Sites
   getSites: () => apiRequest<SiteDto[]>('/admin/sites'),
@@ -139,8 +208,8 @@ export const dashboardApi = {
   // Équipe
   getTeamMembers: () => apiRequest<TeamMemberDto[]>('/admin/team'),
   inviteTeamMember: (dto: { email: string; roles: string[] }) => apiRequest<TeamMemberDto>('/admin/team/invitations', { method: 'POST', body: JSON.stringify(dto) }),
-  deactivateTeamMember: (memberId: string) => apiRequest<TeamMemberDto>(`/admin/team/${encodeURIComponent(memberId)}/deactivate`, { method: 'PATCH' }),
-  reactivateTeamMember: (memberId: string) => apiRequest<TeamMemberDto>(`/admin/team/${encodeURIComponent(memberId)}/reactivate`, { method: 'PATCH' }),
+  deactivateTeamMember: (memberId: string) => apiRequest<void>(`/admin/team/${encodeURIComponent(memberId)}/deactivate`, { method: 'PATCH', allowEmptyResponse: true }),
+  reactivateTeamMember: (memberId: string) => apiRequest<void>(`/admin/team/${encodeURIComponent(memberId)}/reactivate`, { method: 'PATCH', allowEmptyResponse: true }),
 };
 
 export const authApi = {
@@ -151,12 +220,22 @@ export const authApi = {
     emailVerified?: boolean;
   }) =>
     apiRequest<{
-      user: { id: string; email: string; firebaseUid: string; status: string; mfaEnabled: boolean };
+      user: { id: string; email: string; status: string };
       isNewUser: boolean;
     }>('/auth/sync', {
       method: 'POST',
       body: JSON.stringify(dto)
     }),
+
+  profile: () =>
+    apiRequest<{
+      id: string;
+      email: string;
+      familyId?: string;
+      status: string;
+      mfaEnabled: boolean;
+      roles: string[];
+    }>('/auth/profile'),
 
   // Récupérer les fournisseurs d'authentification associés
   getProviders: () =>
@@ -181,11 +260,12 @@ export const authApi = {
     apiRequest<void>(`/auth/providers/${provider}`, { method: 'DELETE' }),
 
   // Déconnexion (révoquer les sessions)
-  logout: () => apiRequest<void>('/auth/logout', { method: 'POST' }),
+  logout: () => apiRequest<void>('/auth/logout', { method: 'POST', allowEmptyResponse: true }),
 
   // MFA
-  mfaSetup: (dto: { email: string }) => apiRequest<{ qrCodeUrl: string; secret: string }>('/admin/mfa/setup', { method: 'POST', body: JSON.stringify(dto) }),
-  mfaEnable: (dto: { userId: string; secret: string; token: string }) => apiRequest<{ success: boolean }>('/admin/mfa/enable', { method: 'POST', body: JSON.stringify(dto) }),
+  mfaSetup: () => apiRequest<{ qrCodeUrl: string; secret: string }>('/admin/mfa/setup', { method: 'POST' }),
+  mfaVerify: (dto: { token: string }) => apiRequest<{ valid: boolean; proof?: string; expiresAt?: string }>('/admin/mfa/verify', { method: 'POST', body: JSON.stringify(dto) }),
+  mfaEnable: (dto: { token: string }) => apiRequest<{ mfaEnabled: boolean; proof: string; expiresAt: string }>('/admin/mfa/enable', { method: 'POST', body: JSON.stringify(dto) }),
 
   // Enregistrer un token FCM
   registerPushToken: (dto: {
@@ -201,7 +281,8 @@ export const authApi = {
   // Révoquer un token FCM
   revokePushToken: (fcmToken: string) =>
     apiRequest<void>(`/devices/push-tokens/${encodeURIComponent(fcmToken)}`, {
-      method: 'DELETE'
+      method: 'DELETE',
+      allowEmptyResponse: true
     })
 };
 

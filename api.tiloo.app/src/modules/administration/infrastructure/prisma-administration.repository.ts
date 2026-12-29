@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 import { sql } from '../../../shared/infrastructure/database/sql.js';
 import type {
@@ -19,20 +19,25 @@ export class PrismaAdminRepository implements AdminRepository {
   async findAllFamilies(filters: AdminFamilyFilter): Promise<Family[]> {
     const conditions: any[] = [];
     if (filters.search) {
-      conditions.push(sql`email ILIKE ${'%' + filters.search + '%'}`);
+      const search = `%${filters.search}%`;
+      conditions.push(sql`(f.name ILIKE ${search} OR EXISTS (
+        SELECT 1 FROM users u WHERE u.family_id = f.id AND u.email ILIKE ${search}
+      ))`);
     }
     if (filters.isSuspended !== undefined) {
-      conditions.push(sql`is_suspended = ${filters.isSuspended}`);
+      conditions.push(sql`f.is_suspended = ${filters.isSuspended}`);
     }
     const whereClause = conditions.length > 0 ? sql`WHERE ${sql.join(conditions, ' AND ')}` : sql``;
     const limit = filters.limit ?? 50;
     const offset = filters.offset ?? 0;
 
     const result = await this.prisma.$queryRaw(sql`
-      SELECT id, email, is_suspended as "isSuspended", last_sync_at as "lastSyncAt",
-              created_at as "createdAt", updated_at as "updatedAt"
-       FROM family ${whereClause}
-       ORDER BY created_at DESC
+      SELECT f.id,
+              (SELECT u.email FROM users u WHERE u.family_id = f.id ORDER BY u.id ASC LIMIT 1) as email,
+              f.is_suspended as "isSuspended", NULL::timestamptz as "lastSyncAt",
+              f.created_at as "createdAt", f.updated_at as "updatedAt"
+       FROM families f ${whereClause}
+       ORDER BY f.created_at DESC
        LIMIT ${limit} OFFSET ${offset}
     `);
     return (result as any[]).map((r) => this.mapToFamily(r));
@@ -40,40 +45,44 @@ export class PrismaAdminRepository implements AdminRepository {
 
   async findFamilyById(id: string): Promise<Family | null> {
     const result = await this.prisma.$queryRaw(sql`
-      SELECT id, email, is_suspended as "isSuspended", last_sync_at as "lastSyncAt",
-              created_at as "createdAt", updated_at as "updatedAt"
-       FROM family WHERE id = ${id}
+      SELECT f.id,
+              (SELECT u.email FROM users u WHERE u.family_id = f.id ORDER BY u.id ASC LIMIT 1) as email,
+              f.is_suspended as "isSuspended", NULL::timestamptz as "lastSyncAt",
+              f.created_at as "createdAt", f.updated_at as "updatedAt"
+       FROM families f WHERE f.id = ${id}
     `);
     const rows = result as any[];
     if (rows.length === 0) return null;
     return this.mapToFamily(rows[0]);
   }
 
-  async suspendFamily(familyId: string, motif: string): Promise<void> {
-    await this.prisma.$queryRaw(sql`
-      UPDATE family SET is_suspended = true, suspension_motif = ${motif}, suspended_at = NOW()
+  async suspendFamily(familyId: string, motif: string, actor: { userId: string; email: string; ip?: string }): Promise<void> {
+    await this.prisma.$executeRaw(sql`
+      UPDATE families SET is_suspended = true, suspension_motif = ${motif}, suspended_at = NOW()
       WHERE id = ${familyId}
     `);
     await this.logAudit({
       action: 'family.suspend',
       cible: `family:${familyId}`,
-      auteurId: 'system',
-      auteurEmail: 'system@tiloo.app',
+      auteurId: actor.userId,
+      auteurEmail: actor.email,
       motif,
+      ip: actor.ip,
     });
   }
 
-  async reactivateFamily(familyId: string, motif: string): Promise<void> {
-    await this.prisma.$queryRaw(sql`
-      UPDATE family SET is_suspended = false, suspension_motif = NULL, reactivated_at = NOW()
+  async reactivateFamily(familyId: string, motif: string, actor: { userId: string; email: string; ip?: string }): Promise<void> {
+    await this.prisma.$executeRaw(sql`
+      UPDATE families SET is_suspended = false, suspension_motif = NULL, reactivated_at = NOW()
       WHERE id = ${familyId}
     `);
     await this.logAudit({
       action: 'family.reactivate',
       cible: `family:${familyId}`,
-      auteurId: 'system',
-      auteurEmail: 'system@tiloo.app',
+      auteurId: actor.userId,
+      auteurEmail: actor.email,
       motif,
+      ip: actor.ip,
     });
   }
 
@@ -81,7 +90,7 @@ export class PrismaAdminRepository implements AdminRepository {
     const result = await this.prisma.$queryRaw(sql`
       SELECT id, name, version, sync_status as "syncStatus", family_id as "familyId",
               created_at as "createdAt", updated_at as "updatedAt"
-       FROM device WHERE family_id = ${familyId} ORDER BY created_at DESC
+       FROM devices WHERE family_id = ${familyId} ORDER BY created_at DESC
     `);
     return (result as any[]).map((r) => ({
       id: r.id,
@@ -94,16 +103,17 @@ export class PrismaAdminRepository implements AdminRepository {
     }));
   }
 
-  async revokeDevice(deviceId: string, motif: string): Promise<void> {
-    await this.prisma.$queryRaw(sql`
-      UPDATE device SET is_active = false, revoked_at = NOW(), revocation_motif = ${motif} WHERE id = ${deviceId}
+  async revokeDevice(deviceId: string, motif: string, actor: { userId: string; email: string; ip?: string }): Promise<void> {
+    await this.prisma.$executeRaw(sql`
+      UPDATE devices SET is_active = false, revoked_at = NOW(), revocation_motif = ${motif} WHERE id = ${deviceId}
     `);
     await this.logAudit({
       action: 'device.revoke',
       cible: `device:${deviceId}`,
-      auteurId: 'system',
-      auteurEmail: 'system@tiloo.app',
+      auteurId: actor.userId,
+      auteurEmail: actor.email,
       motif,
+      ip: actor.ip,
     });
   }
 
@@ -138,46 +148,30 @@ export class PrismaAdminRepository implements AdminRepository {
     return (result as any[]).map((r) => this.mapToAuditLog(r));
   }
 
-  async purgeOlderThanAuditLogs(cutoffDate: Date): Promise<{ deletedCount: number }> {
-    const result = await this.prisma.$queryRaw(sql`
-      DELETE FROM audit_log
-      WHERE created_at < ${cutoffDate}
-      RETURNING id
-    `);
-    const rows = result as any[];
-    return { deletedCount: rows.length };
-  }
-
   async countStats(filters: StatsFilter): Promise<StatsResult> {
     let query: string;
-    let values: any[] = [];
 
     switch (filters.indicator) {
       case 'total_families':
-        query = `SELECT COUNT(*) as count FROM family`;
+        query = `SELECT COUNT(*) as count FROM families`;
         break;
       case 'total_enfants':
-        query = `SELECT COUNT(*) as count FROM child`;
+        query = `SELECT COUNT(*) as count FROM children`;
         break;
       case 'total_appareils':
-        query = `SELECT COUNT(*) as count FROM device`;
+        query = `SELECT COUNT(*) as count FROM devices`;
         break;
       case 'familles_actives_30j':
-        query = `SELECT COUNT(DISTINCT family_id) as count FROM device WHERE last_sync_at >= NOW() - INTERVAL '30 days'`;
+        query = `SELECT COUNT(DISTINCT family_id) as count FROM devices WHERE updated_at >= NOW() - INTERVAL '30 days'`;
         break;
       case 'autorisations_retirees':
-        query = `SELECT COUNT(*) as count FROM device WHERE is_active = false`;
+        query = `SELECT COUNT(*) as count FROM devices WHERE is_active = false`;
         break;
       default:
-        return {
-          value: 0,
-          masked: true,
-          periodeCalcul: '',
-          dateDerniereActualisation: new Date(),
-        };
+        throw new BadRequestException(`Unsupported statistics indicator: ${filters.indicator}`);
     }
 
-    const result = await this.prisma.$queryRawUnsafe(query, ...values);
+    const result = await this.prisma.$queryRaw(sql.raw(query));
     const count = parseInt((result as any[])[0].count, 10);
     const masked = count > 0 && count < (filters.minFamilies ?? 10);
 
@@ -197,7 +191,7 @@ export class PrismaAdminRepository implements AdminRepository {
     motif?: string;
     ip?: string;
   }): Promise<void> {
-    await this.prisma.$queryRaw(sql`
+    await this.prisma.$executeRaw(sql`
       INSERT INTO audit_log (auteur_id, auteur_email, action, cible, motif, ip, created_at)
       VALUES (${data.auteurId}, ${data.auteurEmail}, ${data.action}, ${data.cible}, ${data.motif ?? null}, ${data.ip ?? null}, NOW())
     `);

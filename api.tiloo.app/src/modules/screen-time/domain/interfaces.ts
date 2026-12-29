@@ -1,8 +1,8 @@
 export interface TimeGrantRepository {
-  findByChild(childId: string): Promise<TimeGrant[]>;
-  create(data: CreateTimeGrantInput): Promise<TimeGrant>;
-  update(args: { where: { id: string }; data: UpdateTimeGrantInput }): Promise<TimeGrant>;
-  delete(id: string): Promise<void>;
+  findByChild(childId: string, familyId: string): Promise<TimeGrant[]>;
+  create(data: CreateTimeGrantInput, familyId: string): Promise<TimeGrant>;
+  update(id: string, data: UpdateTimeGrantInput, familyId: string): Promise<TimeGrant>;
+  delete(id: string, familyId: string): Promise<void>;
 }
 
 export interface TimeGrant {
@@ -29,9 +29,9 @@ export interface UpdateTimeGrantInput {
 }
 
 export interface UsageSessionRepository {
-  findByChild(childId: string): Promise<UsageSession[]>;
-  findByDevice(deviceId: string): Promise<UsageSession[]>;
-  create(data: CreateUsageSessionInput): Promise<UsageSession>;
+  findByChild(childId: string, familyId: string): Promise<UsageSession[]>;
+  findByDevice(deviceId: string, familyId: string): Promise<UsageSession[]>;
+  create(data: CreateUsageSessionInput, familyId: string): Promise<UsageSession>;
   update(args: { where: { id: string }; data: UpdateUsageSessionInput }): Promise<UsageSession>;
 }
 

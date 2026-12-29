@@ -138,6 +138,10 @@ describe('AuthService.syncFirebase', () => {
   it('should re-attach by email only when the email is verified, without exposing mfaSecret', async () => {
     mockUserRepository.findByFirebaseUid.mockResolvedValue(null);
     mockUserRepository.findByEmail.mockResolvedValue(existingUser);
+    mockUserRepository.linkFirebaseUid.mockResolvedValue({
+      ...existingUser,
+      firebaseUid: 'fb-uid-new',
+    });
 
     const result = await service.syncFirebase({
       firebaseUid: 'fb-uid-1',
@@ -148,6 +152,7 @@ describe('AuthService.syncFirebase', () => {
     expect(result.isNewUser).toBe(false);
     expect(result.user.id).toBe('user-1');
     expect(mockUserRepository.findByEmail).toHaveBeenCalledWith('parent@example.com');
+    expect(mockUserRepository.linkFirebaseUid).toHaveBeenCalledWith('user-1', 'fb-uid-1');
     expect(mockUserRepository.create).not.toHaveBeenCalled();
 
     const profile = result.user as unknown as SyncUserDto & { mfaSecret?: string; role?: string; firebaseUid?: string };

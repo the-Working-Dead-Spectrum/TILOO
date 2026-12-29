@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Inject } from '@nestjs/common';
+import { Injectable, Inject } from '@nestjs/common';
 import type {
   AppRuleRepository,
   AppRule,
@@ -16,31 +16,27 @@ export class ApplicationService {
     @Inject('InstalledAppRepository') private readonly installedAppRepository: InstalledAppRepository,
   ) {}
 
-  async listByChild(childId: string): Promise<AppRule[]> {
-    return this.appRuleRepository.findByChild(childId);
+  async listByChild(childId: string, familyId: string): Promise<AppRule[]> {
+    return this.appRuleRepository.findByChild(childId, familyId);
   }
 
-  async createAppRule(data: CreateAppRuleInput): Promise<AppRule> {
-    return this.appRuleRepository.create(data);
+  async createAppRule(data: CreateAppRuleInput, familyId: string): Promise<AppRule> {
+    return this.appRuleRepository.create(data, familyId);
   }
 
-  async updateAppRule(id: string, data: UpdateAppRuleInput): Promise<AppRule> {
-    const existing = await this.appRuleRepository.findByChild('');
-    if (!existing.find(r => r.id === id)) {
-      throw new NotFoundException('App rule not found');
-    }
-    return this.appRuleRepository.update({ where: { id }, data });
+  async updateAppRule(id: string, data: UpdateAppRuleInput, familyId: string): Promise<AppRule> {
+    return this.appRuleRepository.update(id, data, familyId);
   }
 
-  async deleteAppRule(id: string): Promise<void> {
-    await this.appRuleRepository.delete(id);
+  async deleteAppRule(id: string, familyId: string): Promise<void> {
+    await this.appRuleRepository.delete(id, familyId);
   }
 
-  async listInstalledApps(deviceId: string): Promise<InstalledApp[]> {
-    return this.installedAppRepository.findByDevice(deviceId);
+  async listInstalledApps(deviceId: string, familyId: string): Promise<InstalledApp[]> {
+    return this.installedAppRepository.findByDevice(deviceId, familyId);
   }
 
-  async upsertInstalledApp(data: UpsertInstalledAppInput): Promise<InstalledApp> {
-    return this.installedAppRepository.upsert(data);
+  async upsertInstalledApp(data: UpsertInstalledAppInput, familyId: string): Promise<InstalledApp> {
+    return this.installedAppRepository.upsert(data, familyId);
   }
 }

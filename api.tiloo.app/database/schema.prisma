@@ -11,37 +11,49 @@ model Family {
   id           String        @id() @default(uuid()) @db.Uuid
   name         String?
   timezone     String        @default("UTC")
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  isSuspended  Boolean?      @default(false) @map("is_suspended")
+  suspensionMotif String?    @map("suspension_motif")
+  suspendedAt  DateTime?     @map("suspended_at")
+  reactivatedAt DateTime?    @map("reactivated_at")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
   guardians    Guardian[]
   children     Child[]
   devices      Device[]
   policies     Policy[]
   auditLogs    AuditLog[]
   pairingCodes PairingCode[]
+
+  @@map("families")
 }
 
 model Guardian {
-  id             String          @id() @default(uuid()) @db.Uuid
-  email          String          @unique
-  firebaseUid    String?         @unique
-  passwordHash   String
-  familyId       String          @db.Uuid
-  family         Family          @relation(fields: [familyId], references: [id])
-  role           String          @default("PARENT")
-  isActive       Boolean         @default(true)
-  mfaEnabled     Boolean         @default(false)
-  mfaSecret      String?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  lastLoginAt    DateTime?
-  sessions       Session[]
-  passwordResets PasswordReset[]
-  auditLogs      AuditLog[]
-  TimeGrant      TimeGrant[]
-  Notification   Notification[]
-  authProviders  AuthProvider[]
-  userAdminRoles UserAdminRole[]
+  id                String          @id() @default(uuid()) @db.Uuid
+  email             String
+  firebaseUid       String?         @unique @map("firebaseUid")
+  legacyFirebaseUid String?         @map("firebase_uid") @db.VarChar(255)
+  emailVerified     Boolean         @default(false) @map("email_verified")
+  phoneNumber       String?         @map("phone_number")
+  displayName       String?         @map("display_name")
+  photoUrl          String?         @map("photo_url")
+  status            String          @default("active")
+  mfaEnabled        Boolean         @default(false) @map("mfa_enabled")
+  mfaSecret         String?         @map("mfa_secret")
+  mfaType           String?         @map("mfa_type")
+  familyId          String?         @db.Uuid @map("family_id")
+  family            Family?         @relation(fields: [familyId], references: [id])
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+  deletedAt         DateTime?       @map("deleted_at")
+  sessions          Session[]
+  passwordResets    PasswordReset[]
+  auditLogs         AuditLog[]
+  TimeGrant         TimeGrant[]
+  Notification      Notification[]
+  authProviders     AuthProvider[]
+  userAdminRoles    UserAdminRole[]
+
+  @@map("users")
 }
 
 model Session {
@@ -66,16 +78,16 @@ model PasswordReset {
 
 model Child {
   id              String            @id() @default(uuid()) @db.Uuid
-  familyId        String            @db.Uuid
+  familyId        String            @db.Uuid @map("family_id")
   family          Family            @relation(fields: [familyId], references: [id])
   pseudonym       String
   avatar          String?
-  ageBand         String            @default("6-9")
+  ageBand         String            @default("6-9") @map("age_band")
   language        String            @default("fr")
-  profileCode     String?
-  isActive        Boolean           @default(true)
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
+  profileCode     String?           @map("profile_code")
+  isActive        Boolean           @default(true) @map("is_active")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
   devices         DeviceProfile[]
   policies        Policy[]
   appRules        AppRule[]
@@ -84,6 +96,8 @@ model Child {
   usageSessions   UsageSession[]
   Activity        Activity[]
   ContentProgress ContentProgress[]
+
+  @@map("children")
 }
 
 model Device {
@@ -354,7 +368,7 @@ model AdminRole {
   id          String   @id() @default(uuid()) @db.Uuid
   name        String   @unique
   description String?
-  createdAt   DateTime @default(now())
+  createdAt   DateTime? @default(now()) @map("created_at")
   permissions AdminRolePermission[]
   users       UserAdminRole[]
   @@map("admin_roles")
@@ -364,24 +378,24 @@ model Permission {
   id          String   @id() @default(uuid()) @db.Uuid
   code        String   @unique
   description String?
-  createdAt   DateTime @default(now())
+  createdAt   DateTime? @default(now()) @map("created_at")
   roles       AdminRolePermission[]
   @@map("permissions")
 }
 
 model AdminRolePermission {
-  roleId       String   @db.Uuid
+  roleId       String   @db.Uuid @map("role_id")
   role         AdminRole @relation(fields: [roleId], references: [id])
-  permissionId String   @db.Uuid
+  permissionId String   @db.Uuid @map("permission_id")
   permission   Permission @relation(fields: [permissionId], references: [id])
   @@id([roleId, permissionId])
   @@map("admin_role_permissions")
 }
 
 model UserAdminRole {
-  userId  String   @db.Uuid
+  userId  String   @db.Uuid @map("user_id")
   user    Guardian @relation(fields: [userId], references: [id])
-  roleId  String   @db.Uuid
+  roleId  String   @db.Uuid @map("role_id")
   role    AdminRole @relation(fields: [roleId], references: [id])
   @@id([userId, roleId])
   @@map("user_admin_roles")

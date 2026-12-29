@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, IsBoolean, IsInt } from 'class-validator';
+import { IsString, IsOptional, IsBoolean, IsInt, IsDateString } from 'class-validator';
 
 export class ContentDto {
   @ApiProperty()
@@ -142,6 +142,8 @@ export class ContentProgressDto {
   progress: number;
 
   @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
   completedAt?: Date;
 
   @ApiProperty()

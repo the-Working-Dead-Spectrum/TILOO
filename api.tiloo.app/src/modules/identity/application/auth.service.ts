@@ -1,4 +1,4 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { BadRequestException, Injectable, Inject } from '@nestjs/common';
 import type { UserRepository, User } from '../domain/interfaces.js';
 import type {
   AuthProviderRepository,
@@ -41,7 +41,7 @@ export interface RegisterPushTokenInput {
   userId: string;
   fcmToken: string;
   platform: 'android' | 'ios' | 'web';
-  deviceId?: string;
+  deviceId: string;
 }
 
 @Injectable()
@@ -81,9 +81,18 @@ export class AuthService {
 
     const existingByEmail = await this.userRepository.findByEmail(input.email);
     if (existingByEmail) {
-      // Re-attach to the existing email-based account.
-      // No role is assigned: roles come from the database only.
-      return { user: this.mapToPublicProfile(existingByEmail), isNewUser: false };
+      if (existingByEmail.status === 'deleted') {
+        throw new UserNotFoundException();
+      }
+      if (existingByEmail.status === 'suspended') {
+        throw new InactiveAccountException();
+      }
+
+      const linkedUser = await this.userRepository.linkFirebaseUid(
+        existingByEmail.id,
+        input.firebaseUid,
+      );
+      return { user: this.mapToPublicProfile(linkedUser), isNewUser: false };
     }
 
     // 3. No existing account: create one from the verified token.
@@ -186,10 +195,13 @@ export class AuthService {
   }
 
   async registerPushToken(input: RegisterPushTokenInput): Promise<void> {
-    const existing = await this.pushTokenRepository.findByFcmToken(input.fcmToken);
+    if (!input.deviceId) {
+      throw new BadRequestException('A deviceId is required to register a push token');
+    }
+    const existing = await this.pushTokenRepository.findByFcmToken(input.userId, input.fcmToken);
     if (existing) {
       // Mettre à jour le token existant
-      await this.pushTokenRepository.update(existing.id, {
+      await this.pushTokenRepository.update(input.userId, existing.id, {
         userId: input.userId,
         deviceId: input.deviceId,
         status: 'active',
@@ -204,10 +216,10 @@ export class AuthService {
     }
   }
 
-  async revokePushToken(fcmToken: string): Promise<void> {
-    const existing = await this.pushTokenRepository.findByFcmToken(fcmToken);
+  async revokePushToken(userId: string, fcmToken: string): Promise<void> {
+    const existing = await this.pushTokenRepository.findByFcmToken(userId, fcmToken);
     if (existing) {
-      await this.pushTokenRepository.revoke(existing.id);
+      await this.pushTokenRepository.revoke(userId, existing.id);
     }
   }
 }

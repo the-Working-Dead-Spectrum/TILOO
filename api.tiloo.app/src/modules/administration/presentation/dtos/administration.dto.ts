@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsString,
   IsOptional,
@@ -9,6 +10,11 @@ import {
   IsEmail,
   IsUUID,
   IsNotEmpty,
+  ArrayNotEmpty,
+  IsInt,
+  Min,
+  Max,
+  IsDate,
 } from 'class-validator';
 
 // ============================================================================
@@ -91,23 +97,30 @@ export class AdminAuditFilterDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsDateString()
+  @Type(() => Date)
+  @IsDate()
   startDate?: Date;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsDateString()
+  @Type(() => Date)
+  @IsDate()
   endDate?: Date;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsString()
-  limit?: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsString()
-  offset?: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
 }
 
 // ============================================================================
@@ -151,15 +164,18 @@ export class FamilySearchFilterDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsString()
-  @IsUUID()
-  limit?: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsString()
-  @IsUUID()
-  offset?: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
 }
 
 export class SuspendFamilyDto {
@@ -226,6 +242,7 @@ export class InviteAdminDto {
 
   @ApiProperty({ type: [String] })
   @IsArray()
+  @ArrayNotEmpty()
   @IsString({ each: true })
   roles: string[];
 }
@@ -263,19 +280,9 @@ export class MfaVerifyTokenDto {
   @IsString()
   @IsNotEmpty()
   token: string;
-
-  @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
-  secret: string;
 }
 
 export class MfaEnableDto {
-  @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
-  secret: string;
-
   @ApiProperty()
   @IsString()
   @IsNotEmpty()
