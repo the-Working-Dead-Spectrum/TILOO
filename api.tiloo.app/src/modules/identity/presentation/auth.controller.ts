@@ -237,24 +237,21 @@ export class AuthController {
   }
 
   @Post('parent/activate')
-  @UseGuards(FirebaseTokenGuard)
-  @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Active un compte parent après confirmation par lien magique (sans code OTP)' })
   async activateParentMagicLink(
-    @Request() req: AuthenticatedRequest,
+    @Body() body: { supabaseAccessToken: string },
   ): Promise<SyncFirebaseOutput> {
-    const token = req.user;
-    if (!token?.firebaseUid || !token.email) {
+    if (!body?.supabaseAccessToken) {
       throw new Rfc9457Exception({
-        type: 'https://api.tiloo.app/errors/unauthorized',
-        title: 'Unauthorized',
-        status: 401,
-        detail: 'Utilisateur non authentifié.',
-        code: 'USER_NOT_AUTHENTICATED',
+        type: 'https://api.tiloo.app/errors/bad-request',
+        title: 'Bad Request',
+        status: 400,
+        detail: "Jeton Supabase manquant.",
+        code: 'SUPABASE_TOKEN_MISSING',
       });
     }
-    return this.authService.activateParent(token.firebaseUid, token.email);
+    return this.authService.activateParentWithSupabaseToken(body.supabaseAccessToken);
   }
 
   @Get('profile')

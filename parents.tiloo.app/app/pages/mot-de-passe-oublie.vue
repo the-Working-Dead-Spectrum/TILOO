@@ -111,6 +111,8 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { authApi, ApiError } from '~/utils/api';
+import { sendPasswordResetEmail } from 'firebase/auth';
+import { getFirebaseAuth } from '~/plugins/firebase.client';
 
 const resetForm = ref({
   email: ''
@@ -151,9 +153,7 @@ async function handleReset() {
 
   try {
     // Appel API de réinitialisation de mot de passe
-    await authApi.login({ email: resetForm.value.email, password: 'dummy' });
-    // En réalité, cet endpoint devrait être /auth/password-reset
-    // Pour l'instant, on simule l'envoi
+    await sendPasswordResetEmail(getFirebaseAuth(), resetForm.value.email);
     resetSent.value = true;
   } catch (err: any) {
     // Le lien est envoyé même si l'email n'existe pas (sécurité : pas de divulgation)

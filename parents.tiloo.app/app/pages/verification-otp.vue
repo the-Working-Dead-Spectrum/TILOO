@@ -137,6 +137,16 @@ async function activateFromMagicLink() {
   activating.value = true;
   activateError.value = null;
   try {
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const query = new URLSearchParams(window.location.search);
+    const accessToken = hash.get('access_token') ?? query.get('access_token');
+
+    if (!accessToken) {
+      activateError.value = "Lien de validation invalide ou expiré. Veuillez renvoyer le code.";
+      activating.value = false;
+      return;
+    }
+
     // Tenter d'abord de récupérer le profil pour voir si déjà activé
     try {
       const profile = await authApi.profile();
@@ -149,7 +159,7 @@ async function activateFromMagicLink() {
     }
 
     // Activation directe (email déjà confirmé par le magic link)
-    await authApi.activateParent();
+    await authApi.activateParent(accessToken);
     activated.value = true;
   } catch (e: any) {
     activateError.value = e?.message || 'Impossible d\'activer le compte. Veuillez saisir le code envoyé par e-mail.';
