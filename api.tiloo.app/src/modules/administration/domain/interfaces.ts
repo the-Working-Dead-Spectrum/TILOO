@@ -7,6 +7,7 @@ export interface AdminRepository {
   revokeDevice(deviceId: string, motif: string, actor: AdminActor): Promise<void>;
   findAllAuditLogs(filters: AdminAuditFilter): Promise<AuditLogEntry[]>;
   countStats(filters: StatsFilter): Promise<StatsResult>;
+  countAllStats(minFamilies?: number): Promise<Record<StatsIndicator, StatsResult>>;
 }
 
 export interface AdminActor {
@@ -67,6 +68,13 @@ export interface StatsFilter {
   indicator: string;
   minFamilies?: number;
 }
+
+export type StatsIndicator =
+  | 'total_families'
+  | 'total_enfants'
+  | 'total_appareils'
+  | 'familles_actives_30j'
+  | 'autorisations_retirees';
 
 export interface StatsResult {
   value: number;

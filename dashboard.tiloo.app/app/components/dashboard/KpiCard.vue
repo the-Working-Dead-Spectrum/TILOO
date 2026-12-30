@@ -32,38 +32,37 @@ const getTitle = (indicator: string): string => {
 </script>
 
 <template>
-  <article class="rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-lg shadow-sm">
+  <article class="rounded-lg border border-border bg-surface p-gutter-lg shadow-sm">
     <div class="flex items-start justify-between mb-gutter-md">
       <div class="flex items-center gap-gutter-sm p-gutter-sm rounded-lg bg-surface-container-low">
-        <span class="material-symbols-outlined text-primary text-[24px]" aria-hidden="true">
+        <span class="material-symbols-outlined text-brand-teal text-[24px]" aria-hidden="true">
           {{ getIcon(kpi.indicator) }}
         </span>
       </div>
-      <div v-if="kpi.masked" class="flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-warning text-on-warning text-xs font-label">
-        <span class="material-symbols-outlined text-[14px]" aria-hidden="true">visibility_off</span>
+      <div v-if="kpi.masked" class="flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-outline-variant text-on-surface-variant text-xs font-label">
+        <span class="material-symbols-outlined text-[14px]" aria-hidden="true">lock</span>
         <span>Seuil agrégation</span>
       </div>
     </div>
 
     <div class="flex items-baseline gap-gutter-sm">
       <span
-        class="font-display text-headline-lg text-on-surface"
-        :class="{ 'text-error': kpi.masked }"
+        class="font-display text-headline-lg text-ink"
       >
         {{ formatValue(kpi) }}
       </span>
-      <span v-if="kpi.masked" class="font-label text-label-sm text-error">
+      <span v-if="kpi.masked" class="font-label text-label-sm text-brand-teal">
         Masqué
       </span>
     </div>
 
-    <p class="font-label text-label-sm text-on-surface-variant mt-gutter-xs">
+    <p class="font-label text-label-sm text-muted-text mt-gutter-xs">
       {{ getTitle(kpi.indicator) }}
     </p>
 
-    <div class="mt-gutter-md pt-gutter-sm border-t border-outline-variant/40 flex items-center gap-gutter-sm">
-      <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">update</span>
-      <span class="font-label text-xs text-on-surface-variant">
+    <div class="mt-gutter-md pt-gutter-sm border-t border-border/40 flex items-center gap-gutter-sm">
+      <span class="material-symbols-outlined text-[16px] text-muted-text" aria-hidden="true">update</span>
+      <span class="font-label text-xs text-muted-text">
         {{ formatDate(kpi.dateDerniereActualisation) }}
       </span>
     </div>

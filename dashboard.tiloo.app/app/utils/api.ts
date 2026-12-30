@@ -13,6 +13,11 @@ import type {
   TeamMemberDto,
   SiteDto,
   SupportTicketDto,
+  SupportTicketDetailDto,
+  CreateTicketMessageDto,
+  ServiceAnnouncementDto,
+  AuditFilterDto,
+  AdminSessionDto,
 } from '~/types/api';
 
 import { useRuntimeConfig } from '#app';
@@ -219,6 +224,35 @@ export const dashboardApi = {
   inviteTeamMember: (dto: { email: string; roles: string[] }) => apiRequest<TeamMemberDto>('/admin/team/invitations', { method: 'POST', body: JSON.stringify(dto) }),
   deactivateTeamMember: (memberId: string) => apiRequest<void>(`/admin/team/${encodeURIComponent(memberId)}/deactivate`, { method: 'PATCH', allowEmptyResponse: true }),
   reactivateTeamMember: (memberId: string) => apiRequest<void>(`/admin/team/${encodeURIComponent(memberId)}/reactivate`, { method: 'PATCH', allowEmptyResponse: true }),
+  getAdminSessions: () => apiRequest<AdminSessionDto[]>('/admin/sessions'),
+  revokeAdminSession: (sessionId: string) => apiRequest<void>(`/admin/sessions/${encodeURIComponent(sessionId)}/revoke`, { method: 'DELETE', allowEmptyResponse: true }),
+
+  // Familles — appareil
+  revokeDevice: (familyId: string, deviceId: string) => apiRequest<void>(`/admin/families/${encodeURIComponent(familyId)}/devices/${encodeURIComponent(deviceId)}/revoke`, { method: 'DELETE', allowEmptyResponse: true }),
+
+  // Familles — accès motivé
+  requestFamilyAccess: (dto: { familyId: string; motif: string; numeroDemande?: string }) => apiRequest<{ accessGranted: boolean; expiresAt: string }>('/admin/families/access-request', { method: 'POST', body: JSON.stringify(dto) }),
+
+  // Conformité — actions sur les demandes
+  processComplianceRequest: (requestId: string, dto: { action: 'traiter' | 'rejeter' | 'effacer' | 'exporter'; notes?: string }) => apiRequest<void>(`/admin/compliance/requests/${encodeURIComponent(requestId)}/process`, { method: 'POST', body: JSON.stringify(dto) }),
+  getComplianceRequestDetail: (requestId: string) => apiRequest<{ id: string; type: string; requesterEmail: string; status: string; identityVerified: boolean; createdAt: string; treatedAt?: string; treatedBy?: string; notes?: string; exportUrl?: string }>(`/admin/compliance/requests/${encodeURIComponent(requestId)}`),
+
+  // Éducation — aperçu et retrait urgent
+  previewEducationContent: (contentId: string) => apiRequest<{ previewUrl: string; expiresAt: string }>(`/admin/education/${encodeURIComponent(contentId)}/preview`, { method: 'POST' }),
+  withdrawEducationContentUrgent: (contentId: string, motif: string) => apiRequest<EducationContentDto>(`/admin/education/${encodeURIComponent(contentId)}/withdraw-urgent`, { method: 'POST', body: JSON.stringify({ motif }) }),
+
+  // Support — ticket détail et réponse
+  getSupportTicketDetail: (ticketId: string) => apiRequest<SupportTicketDetailDto>(`/admin/support/tickets/${encodeURIComponent(ticketId)}`),
+  createTicketMessage: (dto: CreateTicketMessageDto) => apiRequest<SupportMessageDto>('/admin/support/messages', { method: 'POST', body: JSON.stringify(dto) }),
+  updateTicketStatus: (ticketId: string, status: string) => apiRequest<SupportTicketDto>(`/admin/support/tickets/${encodeURIComponent(ticketId)}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+
+  // Annonces de service
+  getServiceAnnouncements: () => apiRequest<ServiceAnnouncementDto[]>('/admin/announcements'),
+  createServiceAnnouncement: (dto: { title: string; message: string; expiresAt?: string; targetRoles?: string[] }) => apiRequest<ServiceAnnouncementDto>('/admin/announcements', { method: 'POST', body: JSON.stringify(dto) }),
+  deleteServiceAnnouncement: (announcementId: string) => apiRequest<void>(`/admin/announcements/${encodeURIComponent(announcementId)}`, { method: 'DELETE', allowEmptyResponse: true }),
+
+  // Audit — avec filtres
+  getAuditLogsFiltered: (filters: AuditFilterDto) => apiRequest<{ id: string; action: string; auteurEmail: string; cible: string; createdAt: string; ip?: string }[]>('/admin/audit', { params: filters }),
 };
 
 export const authApi = {

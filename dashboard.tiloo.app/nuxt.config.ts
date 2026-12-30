@@ -29,14 +29,20 @@ export default defineNuxtConfig({
       ]
     }
   },
-  tailwindcss: {
+      tailwindcss: {
     config: {
       darkMode: 'class',
       theme: {
         extend: {
           colors: {
-            aqua: {
-              sky: '#B8EEF5'
+            canvas: '#F4F7F8',
+            surface: '#FFFFFF',
+            ink: '#172E35',
+            'muted-text': '#63777D',
+            border: '#DCE6E8',
+            brand: {
+              teal: '#075865',
+              soft: '#E8F3F3',
             },
             success: '#1E7D5B',
             'on-success': '#FFFFFF',
@@ -44,10 +50,10 @@ export default defineNuxtConfig({
             'on-warning': '#FFFFFF',
             error: '#BA1A1A',
             'on-error': '#FFFFFF',
-            primary: '#00515C',
+            primary: '#075865',
             'on-primary': '#FFFFFF',
-            'primary-container': '#0F6B78',
-            'on-primary-container': '#9EE9F8',
+            'primary-container': '#E8F3F3',
+            'on-primary-container': '#075865',
             secondary: '#8C4E2E',
             'on-secondary': '#FFFFFF',
             'secondary-container': '#FFAE86',
@@ -56,17 +62,17 @@ export default defineNuxtConfig({
             'on-tertiary': '#FFFFFF',
             'tertiary-container': '#A54032',
             'on-tertiary-container': '#FFD2CB',
-            background: '#F7FAFA',
-            'on-background': '#181C1D',
-            surface: '#F7FAFA',
-            'surface-dim': '#D8DADB',
-            'surface-bright': '#F7FAFA',
+            background: '#F4F7F8',
+            'on-background': '#172E35',
+            surface: '#FFFFFF',
+            'surface-dim': '#DCE6E8',
+            'surface-bright': '#FFFFFF',
             'surface-container-lowest': '#FFFFFF',
-            'surface-container-low': '#F1F4F5',
+            'surface-container-low': '#F4F7F8',
             'surface-container': '#ECEEEF',
             'surface-container-high': '#E6E9E9',
             'surface-container-highest': '#E0E3E4',
-            'on-surface': '#181C1D',
+            'on-surface': '#172E35',
             'surface-variant': '#DAE4E7',
             'on-surface-variant': '#3F484A',
             outline: '#6F797B',
@@ -79,10 +85,10 @@ export default defineNuxtConfig({
           },
           borderRadius: {
             sm: '8px',
-            DEFAULT: '16px',
-            md: '20px',
-            lg: '24px',
-            xl: '32px',
+            DEFAULT: '14px',
+            md: '16px',
+            lg: '18px',
+            xl: '24px',
             full: '9999px'
           },
           spacing: {
@@ -104,7 +110,7 @@ export default defineNuxtConfig({
           },
           fontSize: {
             'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '800' }],
-            'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '700' }],
+            'headline-lg': ['30px', { lineHeight: '36px', letterSpacing: '-0.2px', fontWeight: '700' }],
             'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
             'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
             'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],

@@ -22,28 +22,39 @@ const emit = defineEmits<{ close: [] }>();
 
 const sidebarItems = computed(() => [
   {
-    group: 'Décision',
+    group: 'Pilotage',
     items: [
-      { label: 'Tableau de bord', icon: 'dashboard', to: '/dashbord/decision', permission: 'dashboard:read' },
+      { label: 'Vue d\'ensemble', icon: 'dashboard', to: '/dashbord/decision', permission: 'dashboard:read' },
     ],
   } as SidebarGroup,
   {
-    group: 'Opérations',
+    group: 'Exploitation',
     items: [
       { label: 'Supervision', icon: 'monitoring', to: '/dashbord/operations', permission: 'operations:health:read' },
+      { label: 'Annonces de service', icon: 'announcement', to: '/dashbord/announcements', permission: 'operations:announcements:read' },
     ],
   } as SidebarGroup,
   {
-    group: 'Administration',
+    group: 'Gestion',
     items: [
-      { label: 'Équipe et habilitations', icon: 'people', to: '/dashbord/team', permission: 'team:read' },
       { label: 'Familles et appareils', icon: 'family_restroom', to: '/dashbord/families', permission: 'family:search' },
+      { label: 'Équipe et habilitations', icon: 'people', to: '/dashbord/team', permission: 'team:read' },
+      { label: 'Support', icon: 'support', to: '/dashbord/support', permission: 'ticket:read' },
+    ],
+  } as SidebarGroup,
+  {
+    group: 'Contenus',
+    items: [
       { label: 'Contenus éducatifs', icon: 'school', to: '/dashbord/education', permission: 'content:read' },
       { label: 'Sites et applications', icon: 'public', to: '/dashbord/sites', permission: 'site:read' },
-      { label: 'Support', icon: 'support', to: '/dashbord/support', permission: 'ticket:read' },
+    ],
+  } as SidebarGroup,
+  {
+    group: 'Gouvernance',
+    items: [
       { label: 'Conformité et RGPD', icon: 'gavel', to: '/dashbord/compliance', permission: 'compliance:request:read' },
       { label: 'Audit et sécurité', icon: 'history', to: '/dashbord/audit', permission: 'audit:read' },
-      { label: 'MFA', icon: 'security', to: '/dashbord/mfa', permission: 'mfa:configure' },
+      { label: 'Double authentification', icon: 'security', to: '/dashbord/mfa', permission: 'mfa:configure' },
     ],
   } as SidebarGroup,
 ] as SidebarGroup[]);
@@ -73,26 +84,29 @@ const isActive = (to: string): boolean => {
 
 <template>
   <aside
-    class="sidebar fixed left-0 top-[64px] bottom-0 w-64 bg-surface-container-low border-r border-outline-variant/60 z-40 md:z-20 transform transition-transform duration-200"
+    class="admin-sidebar fixed left-0 top-0 bottom-0 w-64 bg-surface border-r border-border/60 z-40 md:z-20 transform transition-transform duration-200"
     :class="props.isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'"
   >
     <div class="flex flex-col h-full">
       <!-- Logo -->
-      <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-lg bg-surface-container-lowest border-b border-outline-variant/60">
-        <div class="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
+      <div class="admin-sidebar-brand flex items-center gap-gutter-sm px-gutter-lg py-gutter-lg bg-surface border-b border-border/60 min-h-[68px]">
+        <div class="w-8 h-8 rounded-full bg-brand-teal text-on-primary flex items-center justify-center shrink-0">
           <span class="material-symbols-outlined text-[20px]" aria-hidden="true">admin_panel_settings</span>
         </div>
-        <span class="font-title text-title-sm text-on-surface font-semibold">TILOO Admin</span>
+        <div class="flex flex-col">
+          <span class="font-title text-title-sm text-ink font-semibold">TILOO Admin</span>
+          <span class="font-label text-label-xs text-muted-text">Console d'administration</span>
+        </div>
       </div>
 
       <!-- Menu items -->
-      <nav class="flex-1 overflow-y-auto py-gutter-sm">
+      <nav aria-label="Navigation principale" class="flex-1 overflow-y-auto py-gutter-sm">
         <template v-for="group of sidebarItems">
           <div
             v-if="group.items.some((item) => item && hasPermission(item.permission))"
             class="px-gutter-sm mb-gutter-sm"
           >
-            <h3 class="px-gutter-md py-gutter-xs font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
+            <h3 class="px-gutter-md py-gutter-xs font-label text-label-sm text-muted-text uppercase tracking-wider">
               {{ group.group }}
             </h3>
             <ul>
@@ -101,8 +115,14 @@ const isActive = (to: string): boolean => {
                   <NuxtLink
                     :to="item.to"
                     @click="emit('close')"
-                    :class="{ 'bg-primary text-on-primary': isActive(item.to), 'text-on-surface-variant': !isActive(item.to) }"
-                    class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-lg font-label text-label-sm transition-colors hover:bg-surface-container-low"
+                    :aria-current="isActive(item.to) ? 'page' : undefined"
+                    :class="
+                      {
+                        'flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md font-label text-label-sm transition-colors hover:bg-surface-container-low border-l-2': true,
+                        'bg-brand-soft text-brand-teal border-l-brand-teal': isActive(item.to),
+                        'text-muted-text border-l-transparent': !isActive(item.to)
+                      }
+                    "
                   >
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ item.icon }}</span>
                     <span>{{ item.label }}</span>
@@ -115,19 +135,19 @@ const isActive = (to: string): boolean => {
       </nav>
 
       <!-- Footer -->
-      <div class="px-gutter-md py-gutter-lg border-t border-outline-variant/60 bg-surface-container-lowest">
+      <div class="px-gutter-lg py-gutter-lg border-t border-border/60 bg-surface">
         <div class="flex items-center gap-gutter-sm">
           <div class="w-8 h-8 rounded-full bg-outline-variant/60 flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="line">person</span>
+            <span class="material-symbols-outlined text-[16px] text-muted-text" aria-hidden="true">person</span>
           </div>
           <div class="flex flex-col">
-            <p class="font-label text-label-sm text-on-surface truncate">{{ authStore.guardianEmail }}</p>
-            <p class="font-label text-label-xs text-on-surface-variant truncate">{{ authStore.guardianRole }}</p>
+            <p class="font-label text-label-sm text-ink truncate">{{ authStore.guardianEmail }}</p>
+            <p class="font-label text-label-xs text-muted-text truncate">{{ authStore.guardianRole }}</p>
           </div>
         </div>
         <button
           @click="authStore.logout()"
-          class="w-full mt-gutter-md px-gutter-md py-gutter-sm rounded-lg border border-outline-variant text-label-sm font-label text-on-surface hover:bg-surface-container-low transition-colors"
+          class="w-full mt-gutter-md px-gutter-md py-gutter-sm rounded-md border border-border text-label-sm font-label text-ink hover:bg-surface-container-low transition-colors"
         >
           <span class="material-symbols-outlined text-[16px] mr-gutter-sm" aria-hidden="true">logout</span>
           Déconnexion
@@ -137,9 +157,3 @@ const isActive = (to: string): boolean => {
   </aside>
 
 </template>
-
-<style>
-.sidebar {
-  display: block;
-}
-</style>

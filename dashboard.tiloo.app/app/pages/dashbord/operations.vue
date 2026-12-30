@@ -1,28 +1,32 @@
 <template>
   <div class="space-y-section">
-    <!-- En-tête de page -->
+    <!-- Page intro -->
     <header class="mb-gutter-lg">
-      <h1 class="font-headline text-headline-lg text-on-surface">Vue Opérations</h1>
-      <p class="font-body text-body-md text-on-surface-variant mt-gutter-xs">
-        Supervision de l'infrastructure : santé des serveurs, synchronisations, notifications, sauvegardes et compatibilité des appareils.
-      </p>
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
+        <div>
+          <h1 class="font-headline text-headline-lg text-ink">Supervision</h1>
+          <p class="font-body text-body-md text-muted-text mt-gutter-xs">
+            État de l’infrastructure : santé des serveurs, synchronisations, notifications, sauvegardes et compatibilité des appareils.
+          </p>
+        </div>
+      </div>
     </header>
 
     <!-- Santé des serveurs -->
     <section class="mb-gutter-lg">
       <div class="flex items-center justify-between mb-gutter-md">
-        <h2 class="font-title text-title-md text-on-surface">Santé des serveurs</h2>
+        <h2 class="font-title text-title-md text-ink">Santé des serveurs</h2>
         <button
           @click="fetchHealth"
           :disabled="dashboardStore.healthLoading"
-          class="px-gutter-sm py-gutter-xs rounded-lg border border-outline-variant text-label-sm font-label text-on-surface-variant hover:bg-surface-container-low transition-colors"
+          class="px-gutter-sm py-gutter-xs rounded-md border border-border text-label-sm font-label text-muted-text hover:bg-surface-container-low transition-colors"
         >
           <span class="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
         </button>
       </div>
 
       <div v-if="dashboardStore.healthLoading" class="flex items-center justify-center py-gutter-md">
-        <span class="material-symbols-outlined text-[32px] text-outline-variant" aria-hidden="true">hourglass_empty</span>
+        <LoadingSkeleton variant="rows" :count="3" />
       </div>
 
       <div v-else-if="dashboardStore.healthError" class="rounded-lg p-gutter-md bg-error-container text-on-error-container">
@@ -38,25 +42,25 @@
       </div>
 
       <div v-else class="rounded-lg p-gutter-xl bg-surface-container-low text-center">
-        <p class="font-body text-body-md text-on-surface-variant">Aucune donnée de santé disponible.</p>
+        <p class="font-body text-body-md text-muted-text">Aucune donnée de santé disponible.</p>
       </div>
     </section>
 
     <!-- Synchronisation -->
     <section class="mb-gutter-lg">
       <div class="flex items-center justify-between mb-gutter-md">
-        <h2 class="font-title text-title-md text-on-surface">État des synchronisations</h2>
+        <h2 class="font-title text-title-md text-ink">État des synchronisations</h2>
         <button
           @click="fetchSync"
           :disabled="dashboardStore.syncLoading"
-          class="px-gutter-sm py-gutter-xs rounded-lg border border-outline-variant text-label-sm font-label text-on-surface-variant hover:bg-surface-container-low transition-colors"
+          class="px-gutter-sm py-gutter-xs rounded-md border border-border text-label-sm font-label text-muted-text hover:bg-surface-container-low transition-colors"
         >
           <span class="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
         </button>
       </div>
 
       <div v-if="dashboardStore.syncLoading" class="flex items-center justify-center py-gutter-md">
-        <span class="material-symbols-outlined text-[32px] text-outline-variant" aria-hidden="true">hourglass_empty</span>
+        <LoadingSkeleton variant="rows" :count="3" />
       </div>
 
       <div v-else-if="dashboardStore.syncError" class="rounded-lg p-gutter-md bg-error-container text-on-error-container">
@@ -72,25 +76,25 @@
       </div>
 
       <div v-else class="rounded-lg p-gutter-xl bg-surface-container-low text-center">
-        <p class="font-body text-body-md text-on-surface-variant">Aucune donnée de synchronisation disponible.</p>
+        <p class="font-body text-body-md text-muted-text">Aucune donnée de synchronisation disponible.</p>
       </div>
     </section>
 
     <!-- Notifications -->
     <section class="mb-gutter-lg">
       <div class="flex items-center justify-between mb-gutter-md">
-        <h2 class="font-title text-title-md text-on-surface">État des notifications</h2>
+        <h2 class="font-title text-title-md text-ink">État des notifications</h2>
         <button
           @click="fetchNotifications"
           :disabled="dashboardStore.notificationsLoading"
-          class="px-gutter-sm py-gutter-xs rounded-lg border border-outline-variant text-label-sm font-label text-on-surface-variant hover:bg-surface-container-low transition-colors"
+          class="px-gutter-sm py-gutter-xs rounded-md border border-border text-label-sm font-label text-muted-text hover:bg-surface-container-low transition-colors"
         >
           <span class="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
         </button>
       </div>
 
       <div v-if="dashboardStore.notificationsLoading" class="flex items-center justify-center py-gutter-md">
-        <span class="material-symbols-outlined text-[32px] text-outline-variant" aria-hidden="true">hourglass_empty</span>
+        <LoadingSkeleton variant="rows" :count="3" />
       </div>
 
       <div v-else-if="dashboardStore.notificationsError" class="rounded-lg p-gutter-md bg-error-container text-on-error-container">
@@ -106,25 +110,25 @@
       </div>
 
       <div v-else class="rounded-lg p-gutter-xl bg-surface-container-low text-center">
-        <p class="font-body text-body-md text-on-surface-variant">Aucune donnée de notification disponible.</p>
+        <p class="font-body text-body-md text-muted-text">Aucune donnée de notification disponible.</p>
       </div>
     </section>
 
     <!-- Sauvegardes -->
     <section class="mb-gutter-lg">
       <div class="flex items-center justify-between mb-gutter-md">
-        <h2 class="font-title text-title-md text-on-surface">État des sauvegardes</h2>
+        <h2 class="font-title text-title-md text-ink">État des sauvegardes</h2>
         <button
           @click="fetchBackups"
           :disabled="dashboardStore.backupsLoading"
-          class="px-gutter-sm py-gutter-xs rounded-lg border border-outline-variant text-label-sm font-label text-on-surface-variant hover:bg-surface-container-low transition-colors"
+          class="px-gutter-sm py-gutter-xs rounded-md border border-border text-label-sm font-label text-muted-text hover:bg-surface-container-low transition-colors"
         >
           <span class="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
         </button>
       </div>
 
       <div v-if="dashboardStore.backupsLoading" class="flex items-center justify-center py-gutter-md">
-        <span class="material-symbols-outlined text-[32px] text-outline-variant" aria-hidden="true">hourglass_empty</span>
+        <LoadingSkeleton variant="rows" :count="3" />
       </div>
 
       <div v-else-if="dashboardStore.backupsError" class="rounded-lg p-gutter-md bg-error-container text-on-error-container">
@@ -140,25 +144,25 @@
       </div>
 
       <div v-else class="rounded-lg p-gutter-xl bg-surface-container-low text-center">
-        <p class="font-body text-body-md text-on-surface-variant">Aucune donnée de sauvegarde disponible.</p>
+        <p class="font-body text-body-md text-muted-text">Aucune donnée de sauvegarde disponible.</p>
       </div>
     </section>
 
     <!-- Tests de restauration -->
     <section class="mb-gutter-lg">
       <div class="flex items-center justify-between mb-gutter-md">
-        <h2 class="font-title text-title-md text-on-surface">Tests de restauration</h2>
+        <h2 class="font-title text-title-md text-ink">Tests de restauration</h2>
         <button
           @click="fetchRestoreTests"
           :disabled="dashboardStore.restoreTestsLoading"
-          class="px-gutter-sm py-gutter-xs rounded-lg border border-outline-variant text-label-sm font-label text-on-surface-variant hover:bg-surface-container-low transition-colors"
+          class="px-gutter-sm py-gutter-xs rounded-md border border-border text-label-sm font-label text-muted-text hover:bg-surface-container-low transition-colors"
         >
           <span class="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
         </button>
       </div>
 
       <div v-if="dashboardStore.restoreTestsLoading" class="flex items-center justify-center py-gutter-md">
-        <span class="material-symbols-outlined text-[32px] text-outline-variant" aria-hidden="true">hourglass_empty</span>
+        <LoadingSkeleton variant="rows" :count="3" />
       </div>
 
       <div v-else-if="dashboardStore.restoreTestsError" class="rounded-lg p-gutter-md bg-error-container text-on-error-container">
@@ -174,25 +178,25 @@
       </div>
 
       <div v-else class="rounded-lg p-gutter-xl bg-surface-container-low text-center">
-        <p class="font-body text-body-md text-on-surface-variant">Aucun test de restauration disponible.</p>
+        <p class="font-body text-body-md text-muted-text">Aucun test de restauration disponible.</p>
       </div>
     </section>
 
     <!-- Versions d'appareils -->
     <section class="mb-gutter-lg">
       <div class="flex items-center justify-between mb-gutter-md">
-        <h2 class="font-title text-title-md text-on-surface">Versions installées</h2>
+        <h2 class="font-title text-title-md text-ink">Versions installées</h2>
         <button
           @click="fetchDeviceVersions"
           :disabled="dashboardStore.deviceVersionsLoading"
-          class="px-gutter-sm py-gutter-xs rounded-lg border border-outline-variant text-label-sm font-label text-on-surface-variant hover:bg-surface-container-low transition-colors"
+          class="px-gutter-sm py-gutter-xs rounded-md border border-border text-label-sm font-label text-muted-text hover:bg-surface-container-low transition-colors"
         >
           <span class="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
         </button>
       </div>
 
       <div v-if="dashboardStore.deviceVersionsLoading" class="flex items-center justify-center py-gutter-md">
-        <span class="material-symbols-outlined text-[32px] text-outline-variant" aria-hidden="true">hourglass_empty</span>
+        <LoadingSkeleton variant="rows" :count="3" />
       </div>
 
       <div v-else-if="dashboardStore.deviceVersionsError" class="rounded-lg p-gutter-md bg-error-container text-on-error-container">
@@ -208,25 +212,25 @@
       </div>
 
       <div v-else class="rounded-lg p-gutter-xl bg-surface-container-low text-center">
-        <p class="font-body text-body-md text-on-surface-variant">Aucune donnée de version disponible.</p>
+        <p class="font-body text-body-md text-muted-text">Aucune donnée de version disponible.</p>
       </div>
     </section>
 
     <!-- Appareils compatibles -->
     <section class="mb-gutter-lg">
       <div class="flex items-center justify-between mb-gutter-md">
-        <h2 class="font-title text-title-md text-on-surface">Appareils officiellement compatibles</h2>
+        <h2 class="font-title text-title-md text-ink">Appareils officiellement compatibles</h2>
         <button
           @click="fetchCompatibleDevices"
           :disabled="dashboardStore.compatibleDevicesLoading"
-          class="px-gutter-sm py-gutter-xs rounded-lg border border-outline-variant text-label-sm font-label text-on-surface-variant hover:bg-surface-container-low transition-colors"
+          class="px-gutter-sm py-gutter-xs rounded-md border border-border text-label-sm font-label text-muted-text hover:bg-surface-container-low transition-colors"
         >
           <span class="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
         </button>
       </div>
 
       <div v-if="dashboardStore.compatibleDevicesLoading" class="flex items-center justify-center py-gutter-md">
-        <span class="material-symbols-outlined text-[32px] text-outline-variant" aria-hidden="true">hourglass_empty</span>
+        <LoadingSkeleton variant="rows" :count="3" />
       </div>
 
       <div v-else-if="dashboardStore.compatibleDevicesError" class="rounded-lg p-gutter-md bg-error-container text-on-error-container">
@@ -242,7 +246,7 @@
       </div>
 
       <div v-else class="rounded-lg p-gutter-xl bg-surface-container-low text-center">
-        <p class="font-body text-body-md text-on-surface-variant">Aucun appareil compatible répertorié.</p>
+        <p class="font-body text-body-md text-muted-text">Aucun appareil compatible répertorié.</p>
       </div>
     </section>
   </div>
@@ -258,6 +262,7 @@ import BackupItem from '~/components/operations/BackupItem.vue';
 import RestoreTestItem from '~/components/operations/RestoreTestItem.vue';
 import DeviceVersionItem from '~/components/operations/DeviceVersionItem.vue';
 import CompatibleDeviceItem from '~/components/operations/CompatibleDeviceItem.vue';
+import LoadingSkeleton from '~/components/ui/LoadingSkeleton.vue';
 
 const dashboardStore = useDashboardStore();
 
