@@ -6,7 +6,7 @@ export default defineNuxtConfig({
     '@nuxtjs/tailwindcss',
     '@pinia/nuxt'
   ],
-  css: [],
+  css: ['~/assets/css/admin.css'],
   runtimeConfig: {
     public: {
       apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:3000',
@@ -22,6 +22,7 @@ export default defineNuxtConfig({
   app: {
     head: {
       link: [
+        { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&family=Commissioner:wght@400;500;600;700&family=Source+Code+Pro:wght@500&display=swap' },
         {
           rel: 'stylesheet',
           href: 'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200'
@@ -50,6 +51,12 @@ export default defineNuxtConfig({
             'on-warning': '#FFFFFF',
             error: '#BA1A1A',
             'on-error': '#FFFFFF',
+            'success-container': '#E3F3EC',
+            'warning-container': '#FCEEDD',
+            'error-container': '#FBE6E6',
+            'on-success-container': '#14573F',
+            'on-warning-container': '#7A3D00',
+            'on-error-container': '#93000A',
             primary: '#075865',
             'on-primary': '#FFFFFF',
             'primary-container': '#E8F3F3',
@@ -109,6 +116,10 @@ export default defineNuxtConfig({
             mono: ['"Source Code Pro"', 'monospace']
           },
           fontSize: {
+            'label-xs': ['11px', { lineHeight: '16px', fontWeight: '600' }],
+            'body-sm': ['13px', { lineHeight: '18px' }],
+            'body-xs': ['12px', { lineHeight: '16px' }],
+            'title-sm': ['16px', { lineHeight: '22px', fontWeight: '700' }],
             'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '800' }],
             'headline-lg': ['30px', { lineHeight: '36px', letterSpacing: '-0.2px', fontWeight: '700' }],
             'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],

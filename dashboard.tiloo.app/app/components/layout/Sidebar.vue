@@ -17,7 +17,7 @@ interface SidebarGroup {
 
 const authStore = useAuthStore();
 const route = useRoute();
-const props = defineProps<{ isOpen: boolean }>();
+const props = defineProps<{ isOpen: boolean; collapsed?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 
 const sidebarItems = computed(() => [
@@ -31,7 +31,7 @@ const sidebarItems = computed(() => [
     group: 'Exploitation',
     items: [
       { label: 'Supervision', icon: 'monitoring', to: '/dashbord/operations', permission: 'operations:health:read' },
-      { label: 'Annonces de service', icon: 'announcement', to: '/dashbord/announcements', permission: 'operations:announcements:read' },
+      { label: 'Annonces de service', icon: 'announcement', to: '/dashbord/announcements', permission: 'operations:announcements:create' },
     ],
   } as SidebarGroup,
   {
@@ -84,76 +84,40 @@ const isActive = (to: string): boolean => {
 
 <template>
   <aside
-    class="admin-sidebar fixed left-0 top-0 bottom-0 w-64 bg-surface border-r border-border/60 z-40 md:z-20 transform transition-transform duration-200"
-    :class="props.isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'"
+    class="fixed inset-y-0 left-0 z-40 flex w-[280px] flex-col border-r border-border bg-surface transition-all duration-200"
+    :class="[props.isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0', props.collapsed ? 'md:w-[88px]' : '']"
   >
-    <div class="flex flex-col h-full">
-      <!-- Logo -->
-      <div class="admin-sidebar-brand flex items-center gap-gutter-sm px-gutter-lg py-gutter-lg bg-surface border-b border-border/60 min-h-[68px]">
-        <div class="w-8 h-8 rounded-full bg-brand-teal text-on-primary flex items-center justify-center shrink-0">
-          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">admin_panel_settings</span>
-        </div>
-        <div class="flex flex-col">
-          <span class="font-title text-title-sm text-ink font-semibold">TILOO Admin</span>
-          <span class="font-label text-label-xs text-muted-text">Console d'administration</span>
-        </div>
-      </div>
-
-      <!-- Menu items -->
-      <nav aria-label="Navigation principale" class="flex-1 overflow-y-auto py-gutter-sm">
-        <template v-for="group of sidebarItems">
-          <div
-            v-if="group.items.some((item) => item && hasPermission(item.permission))"
-            class="px-gutter-sm mb-gutter-sm"
-          >
-            <h3 class="px-gutter-md py-gutter-xs font-label text-label-sm text-muted-text uppercase tracking-wider">
-              {{ group.group }}
-            </h3>
-            <ul>
-              <template v-for="item of group.items" :key="item.to">
-                <li v-if="item && hasPermission(item.permission)">
-                  <NuxtLink
-                    :to="item.to"
-                    @click="emit('close')"
-                    :aria-current="isActive(item.to) ? 'page' : undefined"
-                    :class="
-                      {
-                        'flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md font-label text-label-sm transition-colors hover:bg-surface-container-low border-l-2': true,
-                        'bg-brand-soft text-brand-teal border-l-brand-teal': isActive(item.to),
-                        'text-muted-text border-l-transparent': !isActive(item.to)
-                      }
-                    "
-                  >
-                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ item.icon }}</span>
-                    <span>{{ item.label }}</span>
-                  </NuxtLink>
-                </li>
-              </template>
-            </ul>
-          </div>
-        </template>
-      </nav>
-
-      <!-- Footer -->
-      <div class="px-gutter-lg py-gutter-lg border-t border-border/60 bg-surface">
-        <div class="flex items-center gap-gutter-sm">
-          <div class="w-8 h-8 rounded-full bg-outline-variant/60 flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-[16px] text-muted-text" aria-hidden="true">person</span>
-          </div>
-          <div class="flex flex-col">
-            <p class="font-label text-label-sm text-ink truncate">{{ authStore.guardianEmail }}</p>
-            <p class="font-label text-label-xs text-muted-text truncate">{{ authStore.guardianRole }}</p>
-          </div>
-        </div>
-        <button
-          @click="authStore.logout()"
-          class="w-full mt-gutter-md px-gutter-md py-gutter-sm rounded-md border border-border text-label-sm font-label text-ink hover:bg-surface-container-low transition-colors"
-        >
-          <span class="material-symbols-outlined text-[16px] mr-gutter-sm" aria-hidden="true">logout</span>
-          Déconnexion
-        </button>
-      </div>
+    <div class="flex h-[72px] shrink-0 items-center gap-gutter-md px-gutter-xl">
+      <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-brand-teal text-on-primary">
+        <span class="material-symbols-outlined">admin_panel_settings</span>
+      </span>
+      <span class="font-title text-title-md text-ink" :class="{ 'md:hidden': props.collapsed }">TILOO Admin</span>
     </div>
-  </aside>
 
+    <nav aria-label="Navigation principale" class="flex-1 overflow-y-auto px-gutter-lg py-gutter-md">
+      <template v-for="group of sidebarItems" :key="group.group">
+        <div v-if="group.items.some((i) => hasPermission(i.permission))" class="mb-gutter-xl">
+          <h3 class="mb-gutter-sm px-gutter-md font-label text-label-sm text-muted-text" :class="{ 'md:hidden': props.collapsed }">{{ group.group }}</h3>
+          <ul class="space-y-gutter-xs">
+            <template v-for="item of group.items" :key="item.to">
+              <li v-if="hasPermission(item.permission)">
+                <NuxtLink
+                  :to="item.to"
+                  :title="item.label"
+                  :aria-label="item.label"
+                  :aria-current="isActive(item.to) ? 'page' : undefined"
+                  class="flex min-h-11 items-center gap-gutter-md rounded-sm px-gutter-md font-label text-label-lg transition-colors"
+                  :class="[isActive(item.to) ? 'bg-brand-soft text-brand-teal' : 'text-ink hover:bg-canvas', props.collapsed ? 'md:justify-center' : '']"
+                  @click="emit('close')"
+                >
+                  <span class="material-symbols-outlined text-[22px]" aria-hidden="true">{{ item.icon }}</span>
+                  <span :class="{ 'md:hidden': props.collapsed }">{{ item.label }}</span>
+                </NuxtLink>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </template>
+    </nav>
+  </aside>
 </template>
