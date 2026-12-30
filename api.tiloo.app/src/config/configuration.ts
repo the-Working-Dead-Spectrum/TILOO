@@ -1,12 +1,24 @@
 import { registerAs } from '@nestjs/config';
 
+const defaultCorsOrigins = [
+  'http://localhost:3001',
+  'http://localhost:3002',
+  'http://localhost:3000',
+];
+
 export const configuration = registerAs('app', () => ({
   port: parseInt(process.env.PORT ?? '3000', 10),
   nodeEnv: process.env.NODE_ENV ?? 'development',
   apiVersion: 'v1',
   baseUrl: process.env.API_BASE_URL ?? 'http://localhost:3000',
   jwt: {
-    secret: process.env.JWT_SECRET ?? 'change-me-in-production',
+    secret: (() => {
+      const secret = process.env.JWT_SECRET;
+      if (!secret) {
+        throw new Error('JWT_SECRET environment variable is required');
+      }
+      return secret;
+    })(),
     accessTokenTtl: process.env.JWT_ACCESS_TTL ?? '15m',
     refreshTokenTtl: process.env.JWT_REFRESH_TTL ?? '30d',
   },
@@ -17,7 +29,10 @@ export const configuration = registerAs('app', () => ({
     hashLength: parseInt(process.env.ARGON2_HASH_LENGTH ?? '32', 10),
   },
   cors: {
-    origin: process.env.CORS_ORIGIN ?? 'http://localhost:3000',
+    origin: (process.env.CORS_ORIGIN ?? defaultCorsOrigins.join(','))
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
   },
   rateLimit: {
     windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS ?? '60000', 10),

@@ -18,6 +18,7 @@ import {
   UpdateTicketDto,
   TicketResponseDto,
   CreateTicketResponseDto,
+  AssignTicketDto,
 } from './dtos/administration.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
 import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
@@ -93,7 +94,7 @@ export class TicketController {
   @RequirePermission(ADMIN_PERMISSIONS.TICKET_ASSIGN)
   async assign(
     @Param('ticketId') ticketId: string,
-    @Body(new ValidationPipe()) dto: { assigneeId: string },
+    @Body(new ValidationPipe()) dto: AssignTicketDto,
     @Request() _req: AuthenticatedRequest,
   ): Promise<TicketDto> {
     return this.ticketService.updateTicket(ticketId, {

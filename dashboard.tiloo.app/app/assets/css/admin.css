@@ -1,0 +1,36 @@
+:root { --brand: #075865; --brand-soft: #e8f3f3; --canvas: #f4f7f8; --surface: #fff; --ink: #172e35; --muted: #63777d; --line: #dce6e8; }
+html, body { min-height: 100%; background: var(--canvas); color: var(--ink); font-family: Commissioner, sans-serif; }
+
+/* :where() = spécificité nulle, les classes Tailwind gardent la priorité */
+:where(.admin-main) :where(article) { border-radius: 16px; border: 1px solid var(--line); background: var(--surface); }
+:where(.admin-main) :where(input:not([type=checkbox]), select, textarea) { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.admin-main :is(input, select, textarea):focus { border-color: var(--brand); outline: 3px solid rgb(7 88 101 / 12%); }
+:is(a, button, input, select, textarea):focus-visible { outline: 3px solid rgb(7 88 101 / 35%); outline-offset: 2px; }
+.admin-content { width: min(100%, 1536px); margin-inline: auto; }
+
+/* En-tête de page à la TailAdmin : titre posé sur le fond, sans carte */
+.admin-main .admin-content > .space-y-section > header { border: 0; background: transparent; box-shadow: none; padding: 0; }
+.admin-main .admin-content > .space-y-section > header h1 { font-size: 24px; line-height: 32px; }
+
+.admin-main table thead th { padding: 12px 16px; background: #f8fafb; font-weight: 500; }
+.admin-main table tbody td { padding: 14px 16px; }
+
+/* Lisibilité : texte blanc sur fond pâle dans les badges et au survol */
+.bg-success-container.text-on-success { color: #14573f; }
+.bg-warning-container.text-on-warning { color: #7a3d00; }
+.bg-error-container.text-on-error { color: #93000a; }
+.bg-brand-soft.text-on-primary { color: var(--brand); }
+.bg-brand-teal.hover\:bg-brand-soft:hover, .bg-brand-teal.hover\:bg-primary-container:hover,
+.bg-primary.hover\:bg-primary-container:hover { background: #0a6c7b; }
+
+.admin-skeleton { background: #e8eef0; animation: pulse 1.5s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .admin-skeleton { animation: none; } }
+
+@media (max-width: 767px) {
+  .admin-main table, .admin-main tbody { display: block; width: 100%; }
+  .admin-main thead { display: none; }
+  .admin-main tr { display: block; margin-bottom: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+  .admin-main table tbody td { display: grid; grid-template-columns: 40% minmax(0, 1fr); gap: 12px; padding: 6px 0; overflow-wrap: anywhere; }
+  .admin-main td::before { content: attr(data-label); color: var(--muted); font-size: 12px; font-weight: 600; }
+}

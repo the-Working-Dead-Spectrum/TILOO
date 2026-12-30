@@ -1,7 +1,18 @@
 import { Injectable, Inject } from '@nestjs/common';
-import type { AdminRepository, StatsResult } from '../domain/interfaces.js';
+import type {
+  AdminRepository,
+  StatsIndicator,
+  StatsResult,
+} from '../domain/interfaces.js';
 
 const MIN_FAMILIES_FOR_AGGREGATION = 10;
+const KPI_INDICATORS: StatsIndicator[] = [
+  'total_families',
+  'total_enfants',
+  'total_appareils',
+  'familles_actives_30j',
+  'autorisations_retirees',
+];
 
 @Injectable()
 export class DashboardService {
@@ -28,17 +39,9 @@ export class DashboardService {
   }
 
   async getAllKPIs(): Promise<StatsResult[]> {
-    const indicators = [
-      'total_families',
-      'total_enfants',
-      'total_appareils',
-      'familles_actives_30j',
-      'autorisations_retirees',
-    ];
-
-    const results = await Promise.all(
-      indicators.map((ind) => this.getKPI(ind)),
+    const results = await this.adminRepository.countAllStats(
+      MIN_FAMILIES_FOR_AGGREGATION,
     );
-    return results;
+    return KPI_INDICATORS.map((indicator) => results[indicator]);
   }
 }

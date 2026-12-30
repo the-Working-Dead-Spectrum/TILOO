@@ -2,6 +2,7 @@ import { defineNuxtPlugin } from '#app';
 import { initializeApp, getApps } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import type { FirebaseApp } from 'firebase/app';
+import { setTokenProvider } from '~/utils/api';
 
 let firebaseAppInstance: FirebaseApp | null = null;
 let firebaseAuthInstance: ReturnType<typeof getAuth> | null = null;
@@ -35,6 +36,7 @@ export const getFirebaseAuth = () => {
 
 export default defineNuxtPlugin(() => {
   getFirebaseApp();
+  setTokenProvider(async () => getFirebaseAuth().currentUser?.getIdToken());
   return {
     provide: {
       firebaseApp: getFirebaseApp(),

@@ -48,9 +48,9 @@ export interface UpdateContentInput {
 }
 
 export interface ContentProgressRepository {
-  findByChildAndContent(childId: string, contentId: string): Promise<ContentProgress | null>;
-  create(data: CreateContentProgressInput): Promise<ContentProgress>;
-  update(id: string, data: UpdateContentProgressInput): Promise<ContentProgress>;
+  findByChildAndContent(childId: string, contentId: string, familyId: string): Promise<ContentProgress | null>;
+  create(data: CreateContentProgressInput, familyId: string): Promise<ContentProgress>;
+  update(id: string, data: UpdateContentProgressInput, familyId: string): Promise<ContentProgress>;
 }
 
 export interface ContentProgress {

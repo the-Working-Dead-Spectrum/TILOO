@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
 import { PrismaService } from '../../shared/infrastructure/database/prisma.service.js';
 import { IdentityModule } from '../identity/identity.module.js';
 
@@ -15,6 +14,8 @@ import { AdminAuditService } from './application/audit.service.js';
 import { OperationsService } from './application/operations.service.js';
 import { AdminPermissionService } from './application/admin-permission.service.js';
 import { MfaService } from './application/mfa.service.js';
+import { MfaProofService } from './application/mfa-proof.service.js';
+import { PermissionsGuard } from './guards/permissions.guard.js';
 
 // Presentation controllers
 import { FamilyController } from './presentation/family.controller.js';
@@ -36,11 +37,6 @@ import { PrismaSiteRepository } from './infrastructure/prisma-site.repository.js
 import { PrismaTicketRepository } from './infrastructure/prisma-ticket.repository.js';
 import { PrismaComplianceRepository } from './infrastructure/prisma-compliance.repository.js';
 import { PrismaOperationsRepository } from './infrastructure/prisma-operations.repository.js';
-
-// Guards
-import { PermissionsGuard } from './guards/permissions.guard.js';
-import { AdminRoleGuard } from '../identity/infrastructure/admin-role.guard.js';
-import { FirebaseAuthGuard } from '../identity/infrastructure/firebase-auth.guard.js';
 
 @Module({
   imports: [IdentityModule],
@@ -66,19 +62,8 @@ import { FirebaseAuthGuard } from '../identity/infrastructure/firebase-auth.guar
     OperationsService,
     AdminPermissionService,
     MfaService,
-    // Guards
-    {
-      provide: APP_GUARD,
-      useClass: FirebaseAuthGuard,
-    },
-    {
-      provide: APP_GUARD,
-      useClass: AdminRoleGuard,
-    },
-    {
-      provide: APP_GUARD,
-      useClass: PermissionsGuard,
-    },
+    MfaProofService,
+    PermissionsGuard,
   ],
   controllers: [
     FamilyController,
@@ -104,6 +89,8 @@ import { FirebaseAuthGuard } from '../identity/infrastructure/firebase-auth.guar
     OperationsService,
     AdminPermissionService,
     MfaService,
+    MfaProofService,
+    PermissionsGuard,
   ],
 })
 export class AdministrationModule {}

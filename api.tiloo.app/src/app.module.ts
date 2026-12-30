@@ -1,4 +1,6 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppConfigModule } from './config/config.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { PrismaService } from './shared/infrastructure/database/prisma.service.js';
@@ -15,10 +17,28 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { EducationModule } from './modules/education/education.module.js';
 import { AdministrationModule } from './modules/administration/administration.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
+import { DatabaseRequestContextMiddleware } from './shared/infrastructure/database/request-context.js';
 
 @Module({
   imports: [
     AppConfigModule,
+    ThrottlerModule.forRoot([
+      {
+        name: 'short',
+        ttl: 1000,
+        limit: 10,
+      },
+      {
+        name: 'medium',
+        ttl: 60000,
+        limit: 100,
+      },
+      {
+        name: 'long',
+        ttl: 600000,
+        limit: 500,
+      },
+    ]),
     IdentityModule,
     FamiliesModule,
     ChildrenModule,
@@ -35,6 +55,16 @@ import { AuditModule } from './modules/audit/audit.module.js';
     AuditModule,
   ],
   controllers: [],
-  providers: [PrismaService],
+  providers: [
+    PrismaService,
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+  ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(DatabaseRequestContextMiddleware).forRoutes('*');
+  }
+}

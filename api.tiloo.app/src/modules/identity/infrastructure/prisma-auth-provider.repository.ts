@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Pool } from 'pg';
-import { BaseRepository } from '../../../shared/infrastructure/database/base.repository.js';
+import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 import type {
   AuthProviderRepository,
   AuthProvider,
@@ -8,47 +7,52 @@ import type {
 } from '../domain/interfaces.js';
 
 @Injectable()
-export class PrismaAuthProviderRepository extends BaseRepository implements AuthProviderRepository {
-  constructor() {
-    super(new Pool({ connectionString: process.env.DATABASE_URL }), 'user_auth_providers');
-  }
+export class PrismaAuthProviderRepository implements AuthProviderRepository {
+  constructor(private readonly prisma: PrismaService) {}
 
   async findByUserId(userId: string): Promise<AuthProvider[]> {
-    const records = await this.findMany({ where: { user_id: userId } });
-    return records.map((r: any) => this.mapToDomain(r));
+    const records = await this.prisma.authProvider.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
+    return records.map((r) => this.mapToDomain(r));
   }
 
   async findByProviderAndUid(provider: string, providerUid: string): Promise<AuthProvider | null> {
-    const record = await this.findUnique({ where: { provider, provider_uid: providerUid } });
+    // NOTE: no unique constraint on (provider, providerUid) in the schema,
+    // so findFirst is used instead of findUnique.
+    const record = await this.prisma.authProvider.findFirst({
+      where: { provider, providerUid },
+    });
     if (!record) return null;
     return this.mapToDomain(record);
   }
 
   async create(data: CreateAuthProviderInput): Promise<AuthProvider> {
-    const record = await BaseRepository.prototype.create.call(this, {
+    const record = await this.prisma.authProvider.create({
       data: {
-        user_id: data.userId,
+        userId: data.userId,
         provider: data.provider,
-        provider_uid: data.providerUid,
+        providerUid: data.providerUid,
         email: data.email,
-      } as any,
+      },
     });
     return this.mapToDomain(record);
   }
 
   async remove(userId: string, provider: string): Promise<void> {
-    await this.delete({ where: { user_id: userId, provider } });
+    await this.prisma.authProvider.deleteMany({ where: { userId, provider } });
   }
 
   private mapToDomain(record: any): AuthProvider {
     return {
       id: record.id,
-      userId: record.user_id,
+      userId: record.userId,
       provider: record.provider,
-      providerUid: record.provider_uid,
+      providerUid: record.providerUid,
       email: record.email,
-      linkedAt: record.linked_at,
-      createdAt: record.created_at,
+      linkedAt: record.linkedAt,
+      createdAt: record.createdAt,
     };
   }
 }

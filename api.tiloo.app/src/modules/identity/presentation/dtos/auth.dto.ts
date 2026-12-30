@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsString, MinLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsEmail, IsString, MinLength, IsIn, IsOptional, IsNotEmpty } from 'class-validator';
 
 export class RegisterDto {
   @ApiProperty({ example: 'parent@example.com' })
@@ -42,4 +42,36 @@ export class AuthResponseDto {
     role: string;
     isActive: boolean;
   };
+}
+
+export class LinkProviderDto {
+  @ApiProperty({ enum: ['password', 'google.com'] })
+  @IsIn(['password', 'google.com'])
+  provider: 'password' | 'google.com';
+
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  providerUid: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsEmail()
+  email?: string;
+}
+
+export class RegisterPushTokenDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  fcmToken: string;
+
+  @ApiProperty({ enum: ['android', 'ios', 'web'] })
+  @IsIn(['android', 'ios', 'web'])
+  platform: 'android' | 'ios' | 'web';
+
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  deviceId: string;
 }

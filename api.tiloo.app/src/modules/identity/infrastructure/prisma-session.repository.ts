@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Pool } from 'pg';
+import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 import type {
   SessionRepository,
   Session,
@@ -8,62 +8,67 @@ import type {
 
 @Injectable()
 export class PrismaSessionRepository implements SessionRepository {
-  private readonly pool: Pool;
-
-  constructor() {
-    this.pool = new Pool({ connectionString: process.env.DATABASE_URL });
-  }
+  constructor(private readonly prisma: PrismaService) {}
 
   async create(data: CreateSessionInput): Promise<Session> {
-    const result = await this.pool.query(
-      `INSERT INTO user_sessions (user_id, device_id, expires_at, created_at, last_activity_at)
-       VALUES ($1, $2, $3, NOW(), NOW())
-       RETURNING *`,
-      [data.userId, data.deviceId, data.expiresAt],
-    );
-    return this.mapToDomain(result.rows[0]);
+    // Session.refreshToken is required in Prisma but not in CreateSessionInput.
+    // Generate one here.
+    const expiresAt = data.expiresAt ?? new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const record = await this.prisma.session.create({
+      data: {
+        guardianId: data.userId,
+        refreshToken: crypto.randomUUID(),
+        expiresAt,
+      },
+    });
+    return this.mapToDomain(record);
   }
 
   async findById(id: string): Promise<Session | null> {
-    const result = await this.pool.query(
-      `SELECT * FROM user_sessions WHERE id = $1`,
-      [id],
-    );
-    if (result.rows.length === 0) return null;
-    return this.mapToDomain(result.rows[0]);
+    const record = await this.prisma.session.findUnique({ where: { id } });
+    if (!record) return null;
+    return this.mapToDomain(record);
   }
 
   async revoke(id: string): Promise<void> {
-    await this.pool.query(
-      `UPDATE user_sessions SET revoked_at = NOW() WHERE id = $1 AND revoked_at IS NULL`,
-      [id],
-    );
+    await this.prisma.session.update({
+      where: { id },
+      data: { revokedAt: new Date() },
+    });
   }
 
   async revokeAllForUser(userId: string): Promise<void> {
-    await this.pool.query(
-      `UPDATE user_sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL`,
-      [userId],
-    );
+    await this.prisma.session.updateMany({
+      where: { guardianId: userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
   }
 
   async findActiveByUser(userId: string): Promise<Session[]> {
-    const result = await this.pool.query(
-      `SELECT * FROM user_sessions WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at DESC`,
-      [userId],
-    );
-    return result.rows.map((r: any) => this.mapToDomain(r));
+    const records = await this.prisma.session.findMany({
+      where: { guardianId: userId, revokedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+    return records.map((record) => this.mapToDomain(record));
+  }
+
+  async findAllByUser(userId: string): Promise<Session[]> {
+    const records = await this.prisma.session.findMany({
+      where: { guardianId: userId },
+      orderBy: { createdAt: 'desc' },
+    });
+    return records.map((record) => this.mapToDomain(record));
   }
 
   private mapToDomain(record: any): Session {
     return {
       id: record.id,
-      userId: record.user_id,
-      deviceId: record.device_id,
-      lastActivityAt: record.last_activity_at,
-      revokedAt: record.revoked_at,
-      createdAt: record.created_at,
-      expiresAt: record.expires_at,
+      userId: record.guardianId,
+      deviceId: undefined, // not present in Prisma Session schema
+      lastActivityAt: record.createdAt, // not present in Prisma Session schema; fall back to createdAt
+      revokedAt: record.revokedAt,
+      createdAt: record.createdAt,
+      expiresAt: record.expiresAt,
     };
   }
 }

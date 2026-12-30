@@ -1,4 +1,5 @@
 import { Injectable, Inject } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 import type {
   TeamRepository,
   TeamMember,
@@ -32,7 +33,10 @@ export class TeamService {
   async invite(input: CreateTeamMemberInput): Promise<TeamMember> {
     const existing = await this.teamRepository.findByEmail(input.email);
     if (existing) {
-      throw new Error(`Un administrateur avec l'email ${input.email} existe d\u00e9j\u00e0.`);
+      if (existing.roles.length > 0) {
+        throw new ConflictException(`Un administrateur avec l'email ${input.email} existe d\u00e9j\u00e0.`);
+      }
+      return this.teamRepository.update(existing.id, { roles: input.roles });
     }
     return this.teamRepository.create(input);
   }
@@ -54,7 +58,6 @@ export class TeamService {
       throw new InactiveAdminException();
     }
     await this.teamRepository.deactivate(id);
-    await this.teamRepository.revokeAllSessions(id);
   }
 
   async reactivate(id: string): Promise<void> {

@@ -7,15 +7,15 @@ export class ActivitiesService {
     @Inject('ActivityRepository') private readonly activityRepository: ActivityRepository,
   ) {}
 
-  async listByChild(childId: string): Promise<Activity[]> {
-    return this.activityRepository.findByChild(childId);
+  async listByChild(childId: string, familyId: string): Promise<Activity[]> {
+    return this.activityRepository.findByChild(childId, familyId);
   }
 
-  async listByDevice(deviceId: string): Promise<Activity[]> {
-    return this.activityRepository.findByDevice(deviceId);
+  async listByDevice(deviceId: string, familyId: string): Promise<Activity[]> {
+    return this.activityRepository.findByDevice(deviceId, familyId);
   }
 
-  async create(data: CreateActivityInput): Promise<Activity> {
+  async create(data: CreateActivityInput & { familyId?: string }): Promise<Activity> {
     return this.activityRepository.create(data);
   }
 }

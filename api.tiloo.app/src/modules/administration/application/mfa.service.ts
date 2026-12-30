@@ -5,7 +5,7 @@ import * as speakeasy from 'speakeasy';
 export class MfaService {
   generateSecret(): string {
     const generated = speakeasy.generateSecret({ length: 20 });
-    return (generated as any).secret;
+    return generated.base32;
   }
 
   generateToken(secret: string): string {

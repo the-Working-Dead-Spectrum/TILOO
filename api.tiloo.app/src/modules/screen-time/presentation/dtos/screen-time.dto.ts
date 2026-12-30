@@ -33,10 +33,6 @@ export class CreateTimeGrantDto {
   childId: string;
 
   @ApiProperty()
-  @IsString()
-  grantedBy: string;
-
-  @ApiProperty()
   @IsInt()
   @Min(1)
   minutes: number;
@@ -92,10 +88,6 @@ export class UsageSessionDto {
 }
 
 export class CreateUsageSessionDto {
-  @ApiProperty()
-  @IsString()
-  childId: string;
-
   @ApiProperty()
   @IsString()
   deviceId: string;

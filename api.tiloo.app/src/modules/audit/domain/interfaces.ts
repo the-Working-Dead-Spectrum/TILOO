@@ -1,5 +1,5 @@
 export interface AuditRepository {
-  findAll(filters: AuditFilter): Promise<AuditEntry[]>;
+  findAll(filters: AuditFilter, familyId: string): Promise<AuditEntry[]>;
   create(data: CreateAuditEntryInput): Promise<AuditEntry>;
   countByAction(action: string): Promise<number>;
 }

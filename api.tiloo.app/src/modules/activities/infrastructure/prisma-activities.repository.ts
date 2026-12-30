@@ -1,24 +1,55 @@
-import { Injectable } from '@nestjs/common';
-import { Pool } from 'pg';
-import { BaseRepository } from '../../../shared/infrastructure/database/base.repository.js';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 import type { ActivityRepository, Activity, CreateActivityInput } from '../domain/interfaces.js';
 
 @Injectable()
-export class PrismaActivityRepository extends BaseRepository implements ActivityRepository {
-  constructor() {
-    super(new Pool({ connectionString: process.env.DATABASE_URL }), 'activity');
+export class PrismaActivityRepository implements ActivityRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async findByChild(childId: string, familyId?: string): Promise<Activity[]> {
+    const where: any = { childId };
+    if (familyId) {
+      where.child = { familyId };
+    }
+    const records = await this.prisma.activity.findMany({ where });
+    return records.map((record) => this.mapToDomain(record));
   }
 
-  async findByChild(childId: string): Promise<Activity[]> {
-    return this.findMany({ where: { childId } });
+  async findByDevice(deviceId: string, familyId?: string): Promise<Activity[]> {
+    const where: any = { deviceId };
+    if (familyId) {
+      where.device = { familyId };
+    }
+    const records = await this.prisma.activity.findMany({ where });
+    return records.map((record) => this.mapToDomain(record));
   }
 
-  async findByDevice(deviceId: string): Promise<Activity[]> {
-    return this.findMany({ where: { deviceId } });
-  }
-
-  async create(data: CreateActivityInput): Promise<Activity> {
-    const record = await this.create({ data } as any);
+  async create(data: CreateActivityInput & { familyId?: string }): Promise<Activity> {
+    // Verify the child belongs to the family before creating an activity
+    if (data.familyId) {
+      const child = await this.prisma.child.findUnique({
+        where: { id: data.childId, familyId: data.familyId },
+      });
+      if (!child) {
+        throw new Error('Child not found or does not belong to this family');
+      }
+    }
+    if (data.familyId && data.deviceId) {
+      const owned = await this.prisma.device.findFirst({
+        where: { id: data.deviceId, familyId: data.familyId },
+        select: { id: true },
+      });
+      if (!owned) throw new NotFoundException('Device not found');
+    }
+    const record = await this.prisma.activity.create({
+      data: {
+        childId: data.childId,
+        deviceId: data.deviceId,
+        type: data.type,
+        occurredAt: data.occurredAt ?? new Date(),
+        payload: data.payload,
+      },
+    });
     return this.mapToDomain(record);
   }
 

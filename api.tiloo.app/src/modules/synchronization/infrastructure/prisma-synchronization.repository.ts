@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Pool } from 'pg';
-import { BaseRepository } from '../../../shared/infrastructure/database/base.repository.js';
+import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 import type {
   SyncEventRepository,
   SyncEvent,
@@ -11,26 +10,56 @@ import type {
 } from '../domain/interfaces.js';
 
 @Injectable()
-export class PrismaSyncEventRepository extends BaseRepository implements SyncEventRepository {
-  constructor() {
-    super(new Pool({ connectionString: process.env.DATABASE_URL }), 'sync_event');
+export class PrismaSyncEventRepository implements SyncEventRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async findByDevice(deviceId: string, familyId?: string): Promise<SyncEvent[]> {
+    const where: any = { deviceId };
+    if (familyId) {
+      where.device = { familyId };
+    }
+    const records = await this.prisma.syncEvent.findMany({ where });
+    return records.map((record) => this.mapToDomain(record));
   }
 
-  async findByDevice(deviceId: string): Promise<SyncEvent[]> {
-    return this.findMany({ where: { deviceId } });
-  }
-
-  async create(data: CreateSyncEventInput): Promise<SyncEvent> {
-    const record = await this.create({ data } as any);
+  async create(data: CreateSyncEventInput & { familyId?: string }): Promise<SyncEvent> {
+    // Verify the device belongs to the family before creating a sync event
+    if (data.familyId) {
+      const device = await this.prisma.device.findUnique({
+        where: { id: data.deviceId, familyId: data.familyId },
+      });
+      if (!device) {
+        throw new Error('Device not found or does not belong to this family');
+      }
+    }
+    const record = await this.prisma.syncEvent.create({
+      data: {
+        deviceId: data.deviceId,
+        type: data.type,
+        occurredAt: data.occurredAt,
+        schemaVersion: data.schemaVersion ?? '1',
+        payload: data.payload,
+      },
+    });
     return this.mapToDomain(record);
   }
 
-  async markProcessed(id: string): Promise<void> {
-    await this.update({ where: { id }, data: { processedAt: new Date() } });
+  async markProcessed(id: string, familyId?: string): Promise<void> {
+    const where: any = { id };
+    if (familyId) {
+      where.device = { familyId };
+    }
+    await this.prisma.syncEvent.update({
+      where,
+      data: { processedAt: new Date() },
+    });
   }
 
   async findUnprocessed(): Promise<SyncEvent[]> {
-    return this.findMany({ where: { processedAt: null } });
+    const records = await this.prisma.syncEvent.findMany({
+      where: { processedAt: null },
+    });
+    return records.map((record) => this.mapToDomain(record));
   }
 
   private mapToDomain(record: any): SyncEvent {
@@ -41,28 +70,39 @@ export class PrismaSyncEventRepository extends BaseRepository implements SyncEve
       occurredAt: record.occurredAt,
       schemaVersion: record.schemaVersion,
       payload: record.payload,
-      processedAt: record.processedAt,
+      processedAt: record.processedAt ?? undefined,
       createdAt: record.createdAt,
     };
   }
 }
 
 @Injectable()
-export class PrismaOutboxRepository extends BaseRepository implements OutboxRepository {
-  constructor() {
-    super(new Pool({ connectionString: process.env.DATABASE_URL }), 'outbox');
-  }
+export class PrismaOutboxRepository implements OutboxRepository {
+  constructor(private readonly prisma: PrismaService) {}
 
   async findUnpublished(): Promise<Outbox[]> {
-    return this.findMany({ where: { published: false } });
+    const records = await this.prisma.outbox.findMany({
+      where: { published: false },
+    });
+    return records.map((record) => this.mapToDomain(record));
   }
 
   async markPublished(id: string): Promise<void> {
-    await this.update({ where: { id }, data: { published: true, publishedAt: new Date() } });
+    await this.prisma.outbox.update({
+      where: { id },
+      data: { published: true, publishedAt: new Date() },
+    });
   }
 
   async create(data: CreateOutboxInput): Promise<Outbox> {
-    const record = await this.create({ data } as any);
+    const record = await this.prisma.outbox.create({
+      data: {
+        aggregateType: data.aggregateType,
+        aggregateId: data.aggregateId,
+        type: data.type,
+        payload: data.payload,
+      },
+    });
     return this.mapToDomain(record);
   }
 
@@ -74,7 +114,7 @@ export class PrismaOutboxRepository extends BaseRepository implements OutboxRepo
       type: record.type,
       payload: record.payload,
       published: record.published,
-      publishedAt: record.publishedAt,
+      publishedAt: record.publishedAt ?? undefined,
       createdAt: record.createdAt,
     };
   }

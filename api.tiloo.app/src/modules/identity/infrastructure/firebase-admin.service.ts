@@ -1,8 +1,7 @@
 import { Injectable, OnModuleInit, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { cert, getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth, type Auth, type DecodedIdToken, type UserRecord } from 'firebase-admin/auth';
-import { JWT } from 'google-auth-library';
 
 @Injectable()
 export class FirebaseAdminService implements OnModuleInit {
@@ -25,12 +24,8 @@ export class FirebaseAdminService implements OnModuleInit {
       const app = getApps().length
         ? getApp()
         : initializeApp({
-            credential: new JWT({
-              email: clientEmail,
-              key: privateKey,
-              projectId,
-              scopes: ['https://www.googleapis.com/auth/cloud-platform'],
-            }) as any,
+            credential: cert({ projectId, clientEmail, privateKey }),
+            projectId,
           });
       this.auth = getAuth(app);
       this.logger.log('Firebase Admin SDK initialized');

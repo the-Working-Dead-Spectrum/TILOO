@@ -13,23 +13,23 @@ export class NotificationsService {
     return this.notificationRepository.findByGuardian(guardianId);
   }
 
-  async listByDevice(deviceId: string): Promise<Notification[]> {
-    return this.notificationRepository.findByDevice(deviceId);
+  async listByDevice(deviceId: string, familyId: string): Promise<Notification[]> {
+    return this.notificationRepository.findByDevice(deviceId, familyId);
   }
 
-  async create(data: CreateNotificationInput): Promise<Notification> {
+  async create(data: CreateNotificationInput & { familyId?: string }): Promise<Notification> {
     return this.notificationRepository.create(data);
   }
 
-  async markRead(id: string): Promise<void> {
-    await this.notificationRepository.markRead(id);
+  async markRead(id: string, familyId: string): Promise<void> {
+    await this.notificationRepository.markRead(id, familyId);
   }
 
-  async registerPushToken(data: CreatePushTokenInput): Promise<PushToken> {
+  async registerPushToken(data: CreatePushTokenInput & { familyId?: string }): Promise<PushToken> {
     return this.pushTokenRepository.create(data);
   }
 
-  async unregisterPushToken(deviceId: string): Promise<void> {
-    await this.pushTokenRepository.delete(deviceId);
+  async unregisterPushToken(deviceId: string, familyId: string): Promise<void> {
+    await this.pushTokenRepository.delete(deviceId, familyId);
   }
 }

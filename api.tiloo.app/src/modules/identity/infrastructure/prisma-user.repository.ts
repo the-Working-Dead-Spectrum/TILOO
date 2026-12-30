@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
-import { Pool } from 'pg';
-import { BaseRepository } from '../../../shared/infrastructure/database/base.repository.js';
+import { ConflictException, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 import type {
   UserRepository,
   User,
@@ -9,105 +10,133 @@ import type {
 } from '../domain/interfaces.js';
 
 @Injectable()
-export class PrismaUserRepository extends BaseRepository implements UserRepository {
-  constructor() {
-    super(new Pool({ connectionString: process.env.DATABASE_URL }), 'users');
-  }
+export class PrismaUserRepository implements UserRepository {
+  constructor(private readonly prisma: PrismaService) {}
 
   async findByFirebaseUid(firebaseUid: string): Promise<User | null> {
-    const record = await this.findUnique({ where: { firebase_uid: firebaseUid } });
+    const records = await this.prisma.guardian.findMany({
+      where: {
+        OR: [{ firebaseUid }, { legacyFirebaseUid: firebaseUid }],
+      },
+      include: { family: { select: { isSuspended: true } } },
+      take: 2,
+    });
+    if (records.length > 1) {
+      throw new ConflictException('Firebase UID is linked to multiple users');
+    }
+    const record = records[0];
     if (!record) return null;
     return this.mapToDomain(record);
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    const record = await this.findUnique({ where: { email } });
+    const record = await this.prisma.guardian.findFirst({ where: { email } });
     if (!record) return null;
     return this.mapToDomain(record);
   }
 
   async findById(id: string): Promise<User | null> {
-    const record = await this.findUnique({ where: { id } });
+    const record = await this.prisma.guardian.findUnique({ where: { id } });
     if (!record) return null;
     return this.mapToDomain(record);
   }
 
   async create(data: CreateUserInput): Promise<User> {
-    const record = await BaseRepository.prototype.create.call(this, {
-      data: {
-        firebase_uid: data.firebaseUid,
-        email: data.email,
-        email_verified: data.emailVerified ?? false,
-        family_id: data.familyId,
-        status: 'active',
-        mfa_enabled: false,
-      } as any,
-    });
-    return this.mapToDomain(record);
+    return this.prisma.$transaction((tx) => this.createInTransaction(tx, data, false));
   }
 
   async createWithFamily(data: CreateUserInput): Promise<User> {
-    const familyResult = await this.createFamily();
-    const record = await BaseRepository.prototype.create.call(this, {
+    return this.prisma.$transaction((tx) => this.createInTransaction(tx, data, true));
+  }
+
+  private async createInTransaction(
+    tx: Prisma.TransactionClient,
+    data: CreateUserInput,
+    forceNewFamily: boolean,
+  ): Promise<User> {
+    let familyId = data.familyId;
+    if (forceNewFamily || !familyId) {
+      familyId = randomUUID();
+      await tx.$executeRaw`SELECT set_config('app.family_id', ${familyId}, true)`;
+      await tx.family.create({ data: { id: familyId } });
+    }
+
+    const record = await tx.guardian.create({
       data: {
-        firebase_uid: data.firebaseUid,
         email: data.email,
-        email_verified: data.emailVerified ?? false,
-        family_id: familyResult.id,
-        status: 'active',
-        mfa_enabled: false,
-      } as any,
+        firebaseUid: data.firebaseUid ?? null,
+        legacyFirebaseUid: data.firebaseUid ?? null,
+        emailVerified: data.emailVerified ?? false,
+        familyId,
+      },
     });
     return this.mapToDomain(record);
   }
 
-  private async createFamily(): Promise<{ id: string }> {
-    const result = await this.pool.query(
-      `INSERT INTO family DEFAULT VALUES RETURNING id`
-    );
-    return result.rows[0];
-  }
-
   async linkFirebaseUid(id: string, firebaseUid: string): Promise<User> {
-    const record = await BaseRepository.prototype.update.call(this, {
+    const record = await this.prisma.guardian.update({
       where: { id },
-      data: {
-        firebase_uid: firebaseUid,
-      } as any,
+      data: { firebaseUid, legacyFirebaseUid: firebaseUid },
     });
     return this.mapToDomain(record);
   }
 
   async update(args: { where: { id: string }; data: UpdateUserInput }): Promise<User> {
-    const record = await BaseRepository.prototype.update.call(this, args);
+    const updateData: Record<string, any> = {};
+    if (args.data.firebaseUid !== undefined) {
+      updateData.firebaseUid = args.data.firebaseUid;
+      updateData.legacyFirebaseUid = args.data.firebaseUid;
+    }
+    if (args.data.email !== undefined) updateData.email = args.data.email;
+    if (args.data.emailVerified !== undefined) updateData.emailVerified = args.data.emailVerified;
+    if (args.data.status !== undefined) updateData.status = args.data.status;
+    if (args.data.mfaEnabled !== undefined) updateData.mfaEnabled = args.data.mfaEnabled;
+    if (args.data.mfaSecret !== undefined) updateData.mfaSecret = args.data.mfaSecret;
+    if (args.data.mfaType !== undefined) updateData.mfaType = args.data.mfaType;
+
+    const record = await this.prisma.guardian.update({
+      where: { id: args.where.id },
+      data: updateData,
+    });
     return this.mapToDomain(record);
   }
 
   async incrementFailedAttempts(id: string): Promise<void> {
-    await this.update({ where: { id }, data: {} });
+    // No-op: failed-attempt tracking is not implemented in the Prisma schema.
+    // Preserved as no-op for backward compatibility with the interface.
   }
 
   async resetFailedAttempts(id: string): Promise<void> {
-    await this.update({ where: { id }, data: {} });
+    // No-op: failed-attempt tracking is not implemented in the Prisma schema.
+    // Preserved as no-op for backward compatibility with the interface.
   }
 
   private mapToDomain(record: any): User {
+    if (
+      record.status !== 'active' &&
+      record.status !== 'suspended' &&
+      record.status !== 'deleted'
+    ) {
+      throw new Error(`Unsupported user status: ${record.status}`);
+    }
+
     return {
       id: record.id,
-      firebaseUid: record.firebase_uid,
+      firebaseUid: record.firebaseUid ?? record.legacyFirebaseUid ?? '',
       email: record.email,
-      emailVerified: record.email_verified,
-      phoneNumber: record.phone_number,
-      displayName: record.display_name,
-      photoUrl: record.photo_url,
+      emailVerified: record.emailVerified,
+      phoneNumber: record.phoneNumber ?? undefined,
+      displayName: record.displayName ?? undefined,
+      photoUrl: record.photoUrl ?? undefined,
       status: record.status,
-      mfaEnabled: record.mfa_enabled,
-      mfaSecret: record.mfa_secret,
-      mfaType: record.mfa_type,
-      familyId: record.family_id,
-      createdAt: record.created_at,
-      updatedAt: record.updated_at,
-      deletedAt: record.deleted_at,
+      mfaEnabled: record.mfaEnabled,
+      mfaSecret: record.mfaSecret ?? undefined,
+      mfaType: record.mfaType ?? undefined,
+      familyId: record.familyId ?? undefined,
+      familySuspended: record.family?.isSuspended === true,
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
+      deletedAt: record.deletedAt ?? undefined,
     };
   }
 }

@@ -6,6 +6,8 @@ export interface GuardianDto {
   email: string;
   role: string;
   isActive: boolean;
+  mfaEnabled?: boolean;
+  roles?: string[];
 }
 
 export interface AuthResponseDto {
@@ -98,4 +100,131 @@ export interface AnnouncementDto {
   message: string;
   publishedAt: Date;
   expiresAt?: Date;
+}
+
+// --- Éducation ---
+
+export interface EducationContentDto {
+  id: string;
+  title: string;
+  category: string;
+  ageBand: string;
+  language: string;
+  url: string;
+  rightsProof: string;
+  status: 'publie' | 'brouillon' | 'relecture' | 'retire';
+}
+
+// --- Familles ---
+
+export interface DeviceDto {
+  id: string;
+  name: string;
+  version: string;
+}
+
+export interface FamilyDto {
+  id: string;
+  emailMasked: string;
+  accountState: 'active' | 'suspended';
+  devices: DeviceDto[];
+}
+
+// --- Équipe ---
+
+export interface TeamMemberDto {
+  id: string;
+  email: string;
+  roles: string[];
+  isActive: boolean;
+  mfaEnabled: boolean;
+  lastLoginAt: string | null;
+}
+
+// --- Sites ---
+
+export interface SiteDto {
+  id: string;
+  name: string;
+  url: string;
+}
+
+// --- Support ---
+
+export interface SupportTicketDto {
+  id: string;
+  title: string;
+  status: string;
+  createdAt: string;
+  familyId?: string;
+}
+
+export interface SupportTicketDetailDto extends SupportTicketDto {
+  description: string;
+  assigneeId?: string;
+  createdById?: string;
+  updatedAt: string;
+  resolvedAt?: string;
+  messages: SupportMessageDto[];
+}
+
+export interface SupportMessageDto {
+  id: string;
+  ticketId: string;
+  authorEmail: string;
+  authorRole: string;
+  content: string;
+  createdAt: string;
+  internal: boolean;
+}
+
+export interface CreateTicketMessageDto {
+  ticketId: string;
+  content: string;
+  internal?: boolean;
+}
+
+// --- Annonces de service ---
+
+export interface ServiceAnnouncementDto {
+  id: string;
+  title: string;
+  message: string;
+  publishedAt: Date;
+  expiresAt?: Date;
+  targetRoles?: string[];
+}
+
+// --- Audit filtres ---
+
+export interface AuditFilterDto {
+  auteur?: string;
+  action?: string;
+  cible?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+// --- Appareils ---
+
+export interface DeviceDetailDto {
+  id: string;
+  name: string;
+  version: string;
+  familyId?: string;
+  lastSyncAt?: string;
+  isActive: boolean;
+}
+
+// --- Sessions admin ---
+
+export interface AdminSessionDto {
+  id: string;
+  userId: string;
+  email: string;
+  ip?: string;
+  userAgent?: string;
+  createdAt: string;
+  lastActivityAt: string;
+  isCurrent: boolean;
 }

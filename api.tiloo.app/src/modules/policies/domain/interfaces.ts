@@ -1,8 +1,9 @@
 export interface PolicyRepository {
-  findCurrentByChild(childId: string): Promise<Policy | null>;
-  findById(id: string): Promise<Policy | null>;
+  findCurrentByChild(childId: string, familyId: string): Promise<Policy | null>;
+  findLatestByChild(childId: string, familyId: string): Promise<Policy | null>;
+  findById(id: string, familyId: string): Promise<Policy | null>;
   create(data: CreatePolicyInput): Promise<Policy>;
-  updateWithOptimisticLock(id: string, expectedVersion: number, data: UpdatePolicyInput): Promise<Policy>;
+  updateWithOptimisticLock(id: string, expectedVersion: number, data: UpdatePolicyInput, familyId: string): Promise<Policy>;
 }
 
 export interface Policy {

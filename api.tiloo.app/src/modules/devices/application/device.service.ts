@@ -11,8 +11,8 @@ export class DeviceService {
     return this.deviceRepository.findByFamily(familyId);
   }
 
-  async getById(id: string): Promise<Device> {
-    const device = await this.deviceRepository.findById(id);
+  async getById(id: string, familyId: string): Promise<Device> {
+    const device = await this.deviceRepository.findById(id, familyId);
     if (!device) {
       throw new NotFoundException('Device not found');
     }
@@ -23,11 +23,11 @@ export class DeviceService {
     return this.deviceRepository.create(data);
   }
 
-  async remove(id: string): Promise<void> {
-    const existing = await this.deviceRepository.findById(id);
+  async remove(id: string, familyId: string): Promise<void> {
+    const existing = await this.deviceRepository.findById(id, familyId);
     if (!existing) {
       throw new NotFoundException('Device not found');
     }
-    await this.deviceRepository.delete(id);
+    await this.deviceRepository.delete(id, familyId);
   }
 }

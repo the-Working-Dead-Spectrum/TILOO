@@ -15,9 +15,10 @@ import { SiteService } from '../application/site.service.js';
 import {
   SiteDto,
   SiteFilterDto,
+  SiteReportDto,
+  SiteReportFilterDto,
   CreateSiteDto,
   UpdateSiteDto,
-  SiteReportDto,
   ProcessSiteReportDto,
 } from './dtos/administration.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
@@ -45,6 +46,19 @@ export class SiteController {
       status: filter.status,
       ageBand: filter.ageBand,
       category: filter.category,
+    });
+  }
+
+  @Get('reports')
+  @ApiOperation({ summary: 'Liste des signalements de sites' })
+  @ApiResponse({ status: 200, type: [SiteReportDto] })
+  @RequirePermission(ADMIN_PERMISSIONS.SITE_REPORT_READ)
+  async listReports(
+    @Query(new ValidationPipe()) filter: SiteReportFilterDto,
+  ): Promise<SiteReportDto[]> {
+    return this.siteService.listReports({
+      siteId: filter.siteId,
+      status: filter.status,
     });
   }
 
@@ -94,19 +108,6 @@ export class SiteController {
   @RequirePermission(ADMIN_PERMISSIONS.SITE_DELETE)
   async delete(@Param('siteId') siteId: string): Promise<void> {
     await this.siteService.deleteSite(siteId);
-  }
-
-  @Get('reports')
-  @ApiOperation({ summary: 'Liste des signalements de sites' })
-  @ApiResponse({ status: 200, type: [SiteReportDto] })
-  @RequirePermission(ADMIN_PERMISSIONS.SITE_REPORT_READ)
-  async listReports(
-    @Query(new ValidationPipe()) filter: { siteId?: string; status?: string },
-  ): Promise<SiteReportDto[]> {
-    return this.siteService.listReports({
-      siteId: filter.siteId,
-      status: filter.status as any,
-    });
   }
 
   @Post('reports/:reportId/process')

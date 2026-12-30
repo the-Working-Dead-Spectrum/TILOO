@@ -1,11 +1,14 @@
 import { Injectable, Inject } from '@nestjs/common';
 import type { AuditService } from '../domain/interfaces.js';
 import type { AdminRepository, AdminAuditFilter, AuditLogEntry } from '../domain/interfaces.js';
+import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
+import { sql } from '../../../shared/infrastructure/database/sql.js';
 
 @Injectable()
 export class AdminAuditService implements AuditService {
   constructor(
     @Inject('AdminRepository') private readonly adminRepository: AdminRepository,
+    private readonly prisma: PrismaService,
   ) {}
 
   async log(
@@ -17,17 +20,17 @@ export class AdminAuditService implements AuditService {
     ip?: string,
     details?: any,
   ): Promise<void> {
-    const pool = (this.adminRepository as any).pool;
-    if (pool) {
-      await pool.query(
-        `INSERT INTO audit_log (auteur_id, auteur_email, action, cible, motif, ip, details, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())`,
-        [auteurId, auteurEmail, action, cible, motif ?? null, ip ?? null, details ? JSON.stringify(details) : null],
-      );
-    }
+    await this.prisma.$executeRaw(sql`
+      INSERT INTO audit_log (auteur_id, auteur_email, action, cible, motif, ip, details, created_at)
+      VALUES (
+        ${auteurId}, ${auteurEmail}, ${action}, ${cible}, ${motif ?? null},
+        ${ip ?? null}, ${details ? JSON.stringify(details) : null}::jsonb, NOW()
+      )
+    `);
   }
 
   async listLogs(filters: AdminAuditFilter): Promise<AuditLogEntry[]> {
     return this.adminRepository.findAllAuditLogs(filters);
   }
+
 }

@@ -1,6 +1,5 @@
 import {
   Injectable,
-  CanActivate,
   ExecutionContext,
   Inject,
 } from '@nestjs/common';
@@ -36,23 +35,21 @@ export class FirebaseAuthGuard extends FirebaseTokenGuard {
       });
     }
 
-    // 1. Chercher par firebase_uid d'abord
+    // 1. Chercher par firebase_uid uniquement (source de vérité = token Firebase)
     let dbUser = await this.userRepository.findByFirebaseUid(user.firebaseUid);
 
-    // 2. Si pas trouvé, chercher par email (cas où l'UID a changé)
+    // 2. Si pas trouvé, accès refusé (pas de rattachement par e-mail non vérifié)
     if (!dbUser) {
-      dbUser = await this.userRepository.findByEmail(user.email);
-    }
-
-    // 3. Si toujours pas trouvé, créer automatiquement l'utilisateur
-    if (!dbUser) {
-      dbUser = await this.userRepository.create({
-        firebaseUid: user.firebaseUid,
-        email: user.email,
-        emailVerified: user.emailVerified ?? false,
+      throw new Rfc9457Exception({
+        type: 'https://api.tiloo.app/errors/user-not-found',
+        title: 'User not found',
+        status: 403,
+        detail: 'Aucun compte lié à cet utilisateur Firebase.',
+        code: 'USER_NOT_LINKED',
       });
     }
 
+    // 3. Vérifier que le compte est actif
     if (dbUser.status !== 'active') {
       throw new Rfc9457Exception({
         type: 'https://api.tiloo.app/errors/forbidden',
@@ -62,21 +59,33 @@ export class FirebaseAuthGuard extends FirebaseTokenGuard {
         code: 'ACCOUNT_NOT_ALLOWED',
       });
     }
+    if (dbUser.familySuspended) {
+      throw new Rfc9457Exception({
+        type: 'https://api.tiloo.app/errors/family-suspended',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'Le compte familial est suspendu.',
+        code: 'FAMILY_SUSPENDED',
+      });
+    }
 
     // 4. Mettre à jour le firebase_uid si celui du token est différent
     if (dbUser.firebaseUid !== user.firebaseUid) {
       await this.userRepository.linkFirebaseUid(dbUser.id, user.firebaseUid);
     }
 
-    // Attacher l'ID utilisateur et le familyId
+    // Firebase token verification checks revocation with Firebase Auth.
+    // Attach the DB user id and the real Firebase UID from the verified token,
+    // and the familyId from the guardian's family membership.
     request.user = {
       sub: dbUser.id,
-      firebaseUid: dbUser.firebaseUid,
+      firebaseUid: user.firebaseUid,
       email: user.email,
       emailVerified: user.emailVerified,
       role: user.role,
       familyId: dbUser.familyId ?? '',
       type: user.type,
+      mfaEnabled: dbUser.mfaEnabled,
     };
 
     return true;

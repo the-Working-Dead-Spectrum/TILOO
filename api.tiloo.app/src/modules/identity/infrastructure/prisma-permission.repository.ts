@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Pool } from 'pg';
+import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 import type {
   PermissionRepository,
   Permission,
@@ -8,44 +8,34 @@ import type {
 
 @Injectable()
 export class PrismaPermissionRepository implements PermissionRepository {
-  private readonly pool: Pool;
-
-  constructor() {
-    this.pool = new Pool({ connectionString: process.env.DATABASE_URL });
-  }
+  constructor(private readonly prisma: PrismaService) {}
 
   async findAll(): Promise<Permission[]> {
-    const result = await this.pool.query(
-      `SELECT * FROM permissions ORDER BY code`,
-    );
-    return result.rows.map((r: any) => this.mapToDomain(r));
+    const records = await this.prisma.permission.findMany({
+      orderBy: { code: 'asc' },
+    });
+    return records.map((r) => this.mapToDomain(r));
   }
 
   async findByCode(code: string): Promise<Permission | null> {
-    const result = await this.pool.query(
-      `SELECT * FROM permissions WHERE code = $1`,
-      [code],
-    );
-    if (result.rows.length === 0) return null;
-    return this.mapToDomain(result.rows[0]);
+    const record = await this.prisma.permission.findUnique({ where: { code } });
+    if (!record) return null;
+    return this.mapToDomain(record);
   }
 
   async findByRoleId(roleId: string): Promise<Permission[]> {
-    const result = await this.pool.query(
-      `SELECT p.* FROM permissions p
-       JOIN admin_role_permissions arp ON arp.permission_id = p.id
-       WHERE arp.role_id = $1`,
-      [roleId],
-    );
-    return result.rows.map((r: any) => this.mapToDomain(r));
+    const records = await this.prisma.permission.findMany({
+      where: { roles: { some: { roleId } } },
+      select: { id: true, code: true, description: true, createdAt: true },
+    });
+    return records.map((r) => this.mapToDomain(r));
   }
 
   async create(data: CreatePermissionInput): Promise<Permission> {
-    const result = await this.pool.query(
-      `INSERT INTO permissions (code, description) VALUES ($1, $2) RETURNING *`,
-      [data.code, data.description],
-    );
-    return this.mapToDomain(result.rows[0]);
+    const record = await this.prisma.permission.create({
+      data: { code: data.code, description: data.description },
+    });
+    return this.mapToDomain(record);
   }
 
   private mapToDomain(record: any): Permission {
@@ -53,7 +43,7 @@ export class PrismaPermissionRepository implements PermissionRepository {
       id: record.id,
       code: record.code,
       description: record.description,
-      createdAt: record.created_at,
+      createdAt: record.createdAt,
     };
   }
 }

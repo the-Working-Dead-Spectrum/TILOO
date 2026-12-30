@@ -1,8 +1,8 @@
 export interface NotificationRepository {
   findByGuardian(guardianId: string): Promise<Notification[]>;
-  findByDevice(deviceId: string): Promise<Notification[]>;
-  create(data: CreateNotificationInput): Promise<Notification>;
-  markRead(id: string): Promise<void>;
+  findByDevice(deviceId: string, familyId?: string): Promise<Notification[]>;
+  create(data: CreateNotificationInput & { familyId?: string }): Promise<Notification>;
+  markRead(id: string, familyId?: string): Promise<void>;
 }
 
 export interface Notification {
@@ -26,8 +26,8 @@ export interface CreateNotificationInput {
 
 export interface PushTokenRepository {
   findByDevice(deviceId: string): Promise<PushToken | null>;
-  create(data: CreatePushTokenInput): Promise<PushToken>;
-  delete(deviceId: string): Promise<void>;
+  create(data: CreatePushTokenInput & { familyId?: string }): Promise<PushToken>;
+  delete(deviceId: string, familyId?: string): Promise<void>;
 }
 
 export interface PushToken {

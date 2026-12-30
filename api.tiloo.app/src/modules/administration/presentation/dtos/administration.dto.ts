@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
 import {
   IsString,
   IsOptional,
@@ -9,6 +10,11 @@ import {
   IsEmail,
   IsUUID,
   IsNotEmpty,
+  ArrayNotEmpty,
+  IsInt,
+  Min,
+  Max,
+  IsDate,
 } from 'class-validator';
 
 // ============================================================================
@@ -91,23 +97,30 @@ export class AdminAuditFilterDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsDateString()
+  @Type(() => Date)
+  @IsDate()
   startDate?: Date;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsDateString()
+  @Type(() => Date)
+  @IsDate()
   endDate?: Date;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsString()
-  limit?: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsString()
-  offset?: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
 }
 
 // ============================================================================
@@ -146,20 +159,24 @@ export class FamilySearchFilterDto {
 
   @ApiPropertyOptional()
   @IsOptional()
+  @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
   @IsBoolean()
   isSuspended?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsString()
-  @IsUUID()
-  limit?: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsString()
-  @IsUUID()
-  offset?: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
 }
 
 export class SuspendFamilyDto {
@@ -226,6 +243,7 @@ export class InviteAdminDto {
 
   @ApiProperty({ type: [String] })
   @IsArray()
+  @ArrayNotEmpty()
   @IsString({ each: true })
   roles: string[];
 }
@@ -252,6 +270,20 @@ export class MfaSetupDto {
 }
 
 export class MfaVerifyDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  token: string;
+}
+
+export class MfaVerifyTokenDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  token: string;
+}
+
+export class MfaEnableDto {
   @ApiProperty()
   @IsString()
   @IsNotEmpty()
@@ -492,6 +524,18 @@ export class SiteFilterDto {
   category?: string;
 }
 
+export class SiteReportFilterDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  siteId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsEnum(['ouvert', 'traite', 'rejete'])
+  status?: string;
+}
+
 export class CreateSiteDto {
   @ApiProperty()
   @IsString()
@@ -693,6 +737,14 @@ export class CreateTicketResponseDto {
   message: string;
 }
 
+export class AssignTicketDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @IsUUID()
+  assigneeId: string;
+}
+
 // ============================================================================
 // Compliance / RGPD DTOs
 // ============================================================================
@@ -769,11 +821,6 @@ export class UpdateComplianceRequestDto {
   @IsOptional()
   @IsEnum(['pending', 'in_progress', 'completed', 'rejected'])
   status?: 'pending' | 'in_progress' | 'completed' | 'rejected';
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsBoolean()
-  identityVerified?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()

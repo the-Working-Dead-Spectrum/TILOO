@@ -9,16 +9,16 @@ export class SynchronizationService {
     @Inject('OutboxRepository') private readonly outboxRepository: OutboxRepository,
   ) {}
 
-  async listEventsByDevice(deviceId: string): Promise<SyncEvent[]> {
-    return this.syncEventRepository.findByDevice(deviceId);
+  async listEventsByDevice(deviceId: string, familyId: string): Promise<SyncEvent[]> {
+    return this.syncEventRepository.findByDevice(deviceId, familyId);
   }
 
-  async createEvent(data: CreateSyncEventInput): Promise<SyncEvent> {
+  async createEvent(data: CreateSyncEventInput & { familyId?: string }): Promise<SyncEvent> {
     return this.syncEventRepository.create(data);
   }
 
-  async markEventProcessed(id: string): Promise<void> {
-    await this.syncEventRepository.markProcessed(id);
+  async markEventProcessed(id: string, familyId: string): Promise<void> {
+    await this.syncEventRepository.markProcessed(id, familyId);
   }
 
   async getUnprocessedEvents(): Promise<SyncEvent[]> {
