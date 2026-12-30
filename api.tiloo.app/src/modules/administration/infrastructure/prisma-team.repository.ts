@@ -48,7 +48,7 @@ export class PrismaTeamRepository implements TeamRepository {
     const roleIds = await this.resolveRoleIds(data.roles);
     const record = await this.prisma.$transaction(async (transaction) => {
       const user = await transaction.guardian.create({
-        data: { email: data.email, emailVerified: false, status: 'active' },
+        data: { email: data.email, emailVerified: false, status: 'active', accountType: 'admin' },
       });
       if (roleIds.length > 0) {
         await transaction.userAdminRole.createMany({
@@ -72,6 +72,7 @@ export class PrismaTeamRepository implements TeamRepository {
           ...(data.isActive !== undefined && { status: data.isActive ? 'active' : 'suspended' }),
           ...(data.mfaEnabled !== undefined && { mfaEnabled: data.mfaEnabled }),
           ...(data.mfaSecret !== undefined && { mfaSecret: data.mfaSecret }),
+          ...(data.accountType !== undefined && { accountType: data.accountType }),
         },
       });
       if (roleIds !== undefined) {
@@ -117,6 +118,7 @@ export class PrismaTeamRepository implements TeamRepository {
       email: record.email,
       roles: record.userAdminRoles.map((assignment: { role: { name: string } }) => assignment.role.name),
       isActive: record.status === 'active',
+      accountType: record.accountType,
       mfaEnabled: record.mfaEnabled,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,

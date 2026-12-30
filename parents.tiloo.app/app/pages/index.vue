@@ -239,6 +239,10 @@ async function handleLogin() {
     await authStore.login(loginForm.value.email, loginForm.value.password);
     await navigateTo('/tableau-de-bord');
   } catch (err: any) {
+    if (err instanceof Error && 'code' in err && err.code === 'ACCOUNT_PENDING_VERIFICATION') {
+      await navigateTo('/verification-otp');
+      return;
+    }
     if (err instanceof Error) {
       authError.value = err.message || 'Une erreur est survenue lors de la connexion.';
     } else {
@@ -253,6 +257,10 @@ async function loginWithGoogle() {
     await authStore.loginWithGoogle();
     await navigateTo('/tableau-de-bord');
   } catch (err: any) {
+    if (err instanceof Error && 'code' in err && err.code === 'ACCOUNT_PENDING_VERIFICATION') {
+      await navigateTo('/verification-otp');
+      return;
+    }
     if (err instanceof Error) {
       authError.value = err.message || 'Une erreur est survenue lors de la connexion avec Google.';
     } else {

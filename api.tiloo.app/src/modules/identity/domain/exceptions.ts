@@ -71,3 +71,27 @@ export class EmailNotVerifiedException extends Rfc9457Exception {
     });
   }
 }
+
+export class AccountTypeMismatchException extends Rfc9457Exception {
+    constructor() {
+      super({
+        type: 'https://api.tiloo.app/errors/account-type-mismatch',
+        title: 'Account type mismatch',
+        status: 403,
+        detail: 'Ce compte ne peut pas être utilisé sur cette interface.',
+        code: 'ACCOUNT_TYPE_MISMATCH',
+      });
+    }
+  }
+
+export class AdminAccountNotProvisionedException extends Rfc9457Exception {
+    constructor() {
+      super({
+        type: 'https://api.tiloo.app/errors/admin-account-not-provisioned',
+        title: 'Admin account not provisioned',
+        status: 403,
+        detail: 'Ce compte administrateur n’a pas été activé manuellement.',
+        code: 'ADMIN_ACCOUNT_NOT_PROVISIONED',
+      });
+  }
+}

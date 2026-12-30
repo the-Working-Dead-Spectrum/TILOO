@@ -46,6 +46,7 @@ export const configuration = registerAs('app', () => ({
     url: process.env.SUPABASE_URL ?? '',
     anonKey: process.env.SUPABASE_ANON_KEY ?? '',
     serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
+    otpRedirectUrl: process.env.SUPABASE_OTP_REDIRECT_URL ?? 'http://localhost:3002/verification-otp',
   },
   firebase: {
     projectId: process.env.FIREBASE_PROJECT_ID ?? '',

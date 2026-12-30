@@ -1,0 +1,189 @@
+<template>
+  <div class="min-h-screen flex flex-col items-center justify-center bg-canvas text-ink">
+    <div class="text-center">
+      <div class="w-24 h-24 rounded-full bg-surface-container-low flex items-center justify-center mx-auto mb-gutter-lg">
+        <span class="material-symbols-outlined text-[48px] text-brand-teal" aria-hidden="true">email</span>
+      </div>
+
+      <h1 v-if="activated" class="font-headline text-headline-lg text-ink mb-gutter-sm">
+        Compte activé
+      </h1>
+      <h1 v-else-if="magicLinkMode" class="font-headline text-headline-lg text-ink mb-gutter-sm">
+        Activation du compte
+      </h1>
+      <h1 v-else class="font-headline text-headline-lg text-ink mb-gutter-sm">
+        Validez votre adresse e-mail
+      </h1>
+
+      <p v-if="activated" class="font-body text-body-md text-muted-text mb-gutter-lg">
+        Votre adresse e-mail a été confirmée. Votre compte est maintenant activé.
+      </p>
+      <p v-else-if="magicLinkMode" class="font-body text-body-md text-muted-text mb-gutter-lg">
+        Votre adresse e-mail a été confirmée par le lien magique. Cliquez sur "Activer mon compte"
+        pour finaliser l'activation de votre espace parent TILOO.
+      </p>
+      <p v-else class="font-body text-body-md text-muted-text mb-gutter-lg">
+        Un code de validation à 6 chiffres a été envoyé à votre adresse e-mail.
+        Saisissez-le ci-dessous pour activer votre compte.
+      </p>
+
+      <!-- Code OTP (si pas encore activé et pas en mode magic link) -->
+      <div v-if="!activated && !magicLinkMode" class="w-full max-w-md space-y-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <label class="font-label text-label-sm text-ink">Code à 6 chiffres</label>
+          <input
+            v-model="otpCode"
+            type="text"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            inputmode="numeric"
+            class="w-full min-h-[44px] px-gutter-lg rounded-md border border-border bg-surface text-ink font-mono text-lg font-label text-center focus:outline-none focus:ring-0 transition-colors"
+            placeholder="123456"
+          />
+        </div>
+
+        <div v-if="verifyError" class="p-gutter-md rounded-md bg-error-container text-on-error-container">
+          <span class="font-body text-body-md">{{ verifyError }}</span>
+        </div>
+
+        <button
+          @click="handleVerify"
+          :disabled="verifying || !otpCode.value"
+          class="w-full min-h-[44px] px-gutter-lg rounded-md bg-brand-teal text-on-primary font-label text-label-lg hover:bg-brand-soft transition-colors disabled:bg-surface-container-low disabled:text-muted-text"
+        >
+          {{ verifying ? 'Vérification...' : 'Activer mon compte' }}
+        </button>
+
+        <p class="mt-gutter-md">
+          <button
+            @click="resendOtp"
+            class="text-label-sm font-label text-brand-teal hover:text-brand-teal transition-colors"
+          >
+            Renvoyer le code
+          </button>
+        </p>
+      </div>
+
+      <!-- Activation directe (magic link) -->
+      <div v-if="!activated && magicLinkMode" class="w-full max-w-md space-y-gutter-md">
+        <button
+          @click="activateFromMagicLink"
+          :disabled="activating"
+          class="w-full min-h-[44px] px-gutter-lg rounded-md bg-brand-teal text-on-primary font-label text-label-lg hover:bg-brand-soft transition-colors disabled:bg-surface-container-low disabled:text-muted-text"
+        >
+          {{ activating ? 'Activation en cours...' : 'Activer mon compte' }}
+        </button>
+        <div v-if="activateError" class="p-gutter-md rounded-md bg-error-container text-on-error-container">
+          <span class="font-body text-body-md">{{ activateError }}</span>
+        </div>
+        <p class="mt-gutter-md text-center">
+          <button
+            @click="resendOtp"
+            class="text-label-sm font-label text-brand-teal hover:text-brand-teal transition-colors"
+          >
+            Renvoyer le lien de vérification
+          </button>
+        </p>
+      </div>
+
+      <!-- Succès -->
+      <div v-if="activated" class="w-full max-w-md text-center py-gutter-lg">
+        <div class="flex items-center justify-center gap-gutter-sm mb-gutter-md">
+          <span class="material-symbols-outlined text-[24px] text-success" aria-hidden="true">check_circle</span>
+          <span class="font-label text-label-sm text-success">Compte activé</span>
+        </div>
+        <p class="font-body text-body-md text-muted-text mb-gutter-lg">
+          Votre compte est maintenant activé. Vous pouvez accéder au tableau de bord.
+        </p>
+        <button
+          @click="goToDashboard"
+          class="px-gutter-lg py-gutter-sm rounded-md bg-brand-teal text-on-primary font-label text-label-sm hover:bg-brand-soft transition-colors"
+        >
+          Aller au tableau de bord
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { useAuthStore } from '~/stores/auth';
+import { ref, computed, onMounted } from 'vue';
+import { navigateTo, useRoute } from '#app';
+import { authApi } from '~/utils/api';
+
+const authStore = useAuthStore();
+
+const route = useRoute();
+const otpCode = ref('');
+const verifying = ref(false);
+const activating = ref(false);
+const verifyError = ref<string | null>(null);
+const activateError = ref<string | null>(null);
+const activated = ref(false);
+
+const magicLinkMode = computed(() =>
+  route.query.from === 'magic-link' || route.query.activated === 'true'
+);
+
+onMounted(async () => {
+  // Si on arrive depuis un magic link, essayer l'activation directe
+  if (magicLinkMode.value) {
+    await activateFromMagicLink();
+  }
+});
+
+async function activateFromMagicLink() {
+  activating.value = true;
+  activateError.value = null;
+  try {
+    // Tenter d'abord de récupérer le profil pour voir si déjà activé
+    try {
+      const profile = await authApi.profile();
+      if (profile.status === 'active') {
+        activated.value = true;
+        return;
+      }
+    } catch {
+      // Profil non accessible, on tente l'activation directe
+    }
+
+    // Activation directe (email déjà confirmé par le magic link)
+    await authApi.activateParent();
+    activated.value = true;
+  } catch (e: any) {
+    activateError.value = e?.message || 'Impossible d\'activer le compte. Veuillez saisir le code envoyé par e-mail.';
+  } finally {
+    activating.value = false;
+  }
+}
+
+async function handleVerify() {
+  if (!otpCode.value.trim()) return;
+  verifying.value = true;
+  verifyError.value = null;
+
+  try {
+    await authApi.verifyParentOtp({ token: otpCode.value });
+    activated.value = true;
+  } catch (e: any) {
+    verifyError.value = e?.message || 'Code invalide ou expiré.';
+  } finally {
+    verifying.value = false;
+  }
+}
+
+async function resendOtp() {
+  verifyError.value = null;
+  activateError.value = null;
+  try {
+    await authApi.sendParentOtp();
+  } catch (e: any) {
+    verifyError.value = e?.message || 'Impossible de renvoyer le code.';
+  }
+}
+
+function goToDashboard() {
+  navigateTo('/tableau-de-bord');
+}
+</script>

@@ -5,6 +5,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model Family {
@@ -37,6 +38,7 @@ model Guardian {
   displayName       String?         @map("display_name")
   photoUrl          String?         @map("photo_url")
   status            String          @default("active")
+  accountType       String          @default("parent") @map("account_type")
   mfaEnabled        Boolean         @default(false) @map("mfa_enabled")
   mfaSecret         String?         @map("mfa_secret")
   mfaType           String?         @map("mfa_type")

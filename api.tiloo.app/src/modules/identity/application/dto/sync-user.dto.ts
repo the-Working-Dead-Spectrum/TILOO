@@ -23,8 +23,8 @@ export class SyncUserDto {
   @ApiProperty()
   emailVerified: boolean;
 
-  @ApiProperty({ enum: ['active', 'suspended', 'deleted'] })
-  status: 'active' | 'suspended' | 'deleted';
+  @ApiProperty({ enum: ['pending', 'active', 'suspended', 'deleted'] })
+  status: 'pending' | 'active' | 'suspended' | 'deleted';
 
   @ApiPropertyOptional()
   displayName?: string;

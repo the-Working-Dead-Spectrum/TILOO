@@ -36,7 +36,10 @@ export class TeamService {
       if (existing.roles.length > 0) {
         throw new ConflictException(`Un administrateur avec l'email ${input.email} existe d\u00e9j\u00e0.`);
       }
-      return this.teamRepository.update(existing.id, { roles: input.roles });
+      if (existing.accountType !== 'admin') {
+        throw new ConflictException(`Le compte ${input.email} est un compte parent et ne peut pas devenir administrateur.`);
+      }
+      return this.teamRepository.update(existing.id, { roles: input.roles, accountType: 'admin' });
     }
     return this.teamRepository.create(input);
   }

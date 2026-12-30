@@ -209,6 +209,8 @@ describe('PrismaUserRepository', () => {
           legacyFirebaseUid: 'fb-1',
           emailVerified: false,
           familyId: 'fam-1',
+          accountType: 'parent',
+          status: 'active',
         },
       });
       expect(mockPrismaFamily.create).not.toHaveBeenCalled();
@@ -251,6 +253,8 @@ describe('PrismaUserRepository', () => {
           legacyFirebaseUid: 'fb-1',
           emailVerified: false,
           familyId: expect.any(String),
+          accountType: 'parent',
+          status: 'active',
         },
       });
       expect(result.id).toBe('user-new');
@@ -294,6 +298,8 @@ describe('PrismaUserRepository', () => {
           legacyFirebaseUid: 'fb-1',
           emailVerified: false,
           familyId: expect.any(String),
+          accountType: 'parent',
+          status: 'active',
         },
       });
       expect(result.id).toBe('user-tx');

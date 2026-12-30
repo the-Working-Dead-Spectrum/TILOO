@@ -4,7 +4,6 @@ import { AuthService } from './auth.service.js';
 import {
   UserNotFoundException,
   InactiveAccountException,
-  EmailNotVerifiedException,
 } from '../domain/exceptions.js';
 import type { SyncUserDto } from './dto/sync-user.dto.js';
 
@@ -14,6 +13,7 @@ const existingUser = {
   email: 'parent@example.com',
   emailVerified: true,
   status: 'active',
+  accountType: 'parent',
   mfaEnabled: true,
   mfaSecret: 'SECRET-MFA-MUST-NOT-BE-EXPOSED',
   mfaType: 'totp',
@@ -123,16 +123,28 @@ describe('AuthService.syncFirebase', () => {
     ).rejects.toThrow(InactiveAccountException);
   });
 
-  it('should reject email-based re-attachment when email is not verified', async () => {
+  it('should create a pending account when email is not verified', async () => {
     mockUserRepository.findByFirebaseUid.mockResolvedValue(null);
+    mockUserRepository.findByEmail.mockResolvedValue(null);
+    const created = { ...existingUser, id: 'user-new', status: 'pending', emailVerified: false };
+    mockUserRepository.create.mockResolvedValue(created);
 
-    await expect(
-      service.syncFirebase({ firebaseUid: 'fb-uid-1', email: 'parent@example.com', emailVerified: false }),
-    ).rejects.toThrow(EmailNotVerifiedException);
+    const result = await service.syncFirebase({
+      firebaseUid: 'fb-uid-1',
+      email: 'parent@example.com',
+      emailVerified: false,
+    });
 
-    // No database lookup by email may happen before email is verified.
-    expect(mockUserRepository.findByEmail).not.toHaveBeenCalled();
-    expect(mockUserRepository.create).not.toHaveBeenCalled();
+    expect(result.isNewUser).toBe(true);
+    expect(result.user.status).toBe('pending');
+    expect(mockUserRepository.findByEmail).toHaveBeenCalledWith('parent@example.com');
+    expect(mockUserRepository.create).toHaveBeenCalledWith({
+      firebaseUid: 'fb-uid-1',
+      email: 'parent@example.com',
+      emailVerified: false,
+      status: 'pending',
+      accountType: 'parent',
+    });
   });
 
   it('should re-attach by email only when the email is verified, without exposing mfaSecret', async () => {
@@ -178,6 +190,8 @@ describe('AuthService.syncFirebase', () => {
       firebaseUid: 'fb-uid-1',
       email: 'new-parent@example.com',
       emailVerified: true,
+      status: 'pending',
+      accountType: 'parent',
     });
 
     const profile = result.user as unknown as SyncUserDto & { mfaSecret?: string; role?: string; firebaseUid?: string };

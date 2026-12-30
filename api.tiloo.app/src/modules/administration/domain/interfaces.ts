@@ -90,6 +90,7 @@ export interface TeamMember {
   email: string;
   roles: string[];
   isActive: boolean;
+  accountType: 'parent' | 'admin';
   mfaEnabled: boolean;
   lastLoginAt?: Date;
   createdAt: Date;
@@ -131,6 +132,7 @@ export interface UpdateTeamMemberInput {
   isActive?: boolean;
   mfaEnabled?: boolean;
   mfaSecret?: string;
+  accountType?: 'parent' | 'admin';
 }
 
 // --- Content (educational) ---

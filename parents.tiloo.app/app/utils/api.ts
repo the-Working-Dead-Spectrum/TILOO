@@ -83,9 +83,36 @@ async function apiRequest<T>(
 export const authApi = {
   // Synchroniser l'utilisateur Firebase avec TILOO (remplace login/register)
   sync: (dto: SyncFirebaseInput) =>
-    apiRequest<SyncFirebaseOutput>('/auth/sync', {
+    apiRequest<SyncFirebaseOutput>('/auth/parent/sync', {
       method: 'POST',
       body: JSON.stringify(dto)
+    }),
+
+  profile: () =>
+    apiRequest<{
+      id: string;
+      email: string;
+      status: string;
+      mfaEnabled: boolean;
+      roles: string[];
+    }>('/auth/profile'),
+
+  sendParentOtp: () =>
+    apiRequest<{ sent: boolean }>('/auth/parent/otp/send', {
+      method: 'POST',
+      body: '{}',
+    }),
+
+  verifyParentOtp: (token: string) =>
+    apiRequest<SyncFirebaseOutput>('/auth/parent/otp/verify', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
+
+  activateParent: () =>
+    apiRequest<SyncFirebaseOutput>('/auth/parent/activate', {
+      method: 'POST',
+      body: '{}',
     }),
 
   // Déconnexion (révoquer les sessions)

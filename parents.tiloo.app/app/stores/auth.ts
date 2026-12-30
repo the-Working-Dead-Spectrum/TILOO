@@ -8,6 +8,7 @@ import {
   signInWithPopup,
   GoogleAuthProvider,
   signOut,
+  onAuthStateChanged,
 } from 'firebase/auth';
 import { getFirebaseApp } from '~/plugins/firebase.client';
 
@@ -18,6 +19,15 @@ interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
+}
+
+export class PendingVerificationError extends Error {
+  code = 'ACCOUNT_PENDING_VERIFICATION';
+
+  constructor() {
+    super('Votre compte doit être activé par validation de l’adresse e-mail.');
+    this.name = 'PendingVerificationError';
+  }
 }
 
 export const useAuthStore = defineStore('auth', {
@@ -33,7 +43,10 @@ export const useAuthStore = defineStore('auth', {
   getters: {
     guardianEmail: (state) => state.guardian?.email ?? null,
     guardianRole: (state) => state.guardian?.role ?? null,
-    guardianId: (state) => state.guardian?.id ?? null
+    guardianId: (state) => state.guardian?.id ?? null,
+    guardianRoles: (state) => state.guardian ? [state.guardian.role] : [],
+    isParent: (state) => state.guardian?.role === 'parent',
+    isActive: (state) => state.guardian?.isActive ?? false,
   },
 
   actions: {
@@ -43,6 +56,11 @@ export const useAuthStore = defineStore('auth', {
     },
 
     setGuardian(guardian: GuardianDto) {
+      if (!guardian.isActive) {
+        this.guardian = null;
+        this.isAuthenticated = false;
+        return;
+      }
       this.guardian = guardian;
       this.isAuthenticated = true;
     },
@@ -54,6 +72,66 @@ export const useAuthStore = defineStore('auth', {
       this.isAuthenticated = false;
       this.error = null;
       setIdToken(null);
+    },
+
+    async restore(): Promise<boolean> {
+      if (this.isAuthenticated) return true;
+
+      const auth = getAuth(getFirebaseApp());
+      return new Promise<boolean>((resolve) => {
+        const unsubscribe = onAuthStateChanged(
+          auth,
+          async (currentUser) => {
+            unsubscribe();
+            if (!currentUser) {
+              resolve(false);
+              return;
+            }
+
+            try {
+              const idToken = await currentUser.getIdToken();
+              setIdToken(idToken);
+
+              const response = await authApi.sync({
+                firebaseUid: currentUser.uid,
+                email: currentUser.email ?? '',
+                emailVerified: currentUser.emailVerified,
+              });
+
+              if (response.user.status === 'pending') {
+                // Account exists but not yet activated
+                this.setGuardian({
+                  id: response.user.id,
+                  email: response.user.email,
+                  role: 'parent',
+                  isActive: false,
+                });
+                resolve(true);
+                return;
+              }
+
+              this.setGuardian({
+                id: response.user.id,
+                email: response.user.email,
+                role: 'parent',
+                isActive: response.user.status === 'active',
+              });
+
+              this.setTokens({
+                accessToken: idToken,
+                refreshToken: idToken,
+              });
+
+              resolve(true);
+            } catch {
+              resolve(false);
+            }
+          },
+          () => {
+            resolve(false);
+          },
+        );
+      });
     },
 
     async login(email: string, password: string) {
@@ -73,6 +151,10 @@ export const useAuthStore = defineStore('auth', {
           email: userCredential.user.email ?? email,
           emailVerified: userCredential.user.emailVerified,
         });
+
+        if (response.user.status === 'pending') {
+          throw new PendingVerificationError();
+        }
 
         this.setGuardian({
           id: response.user.id,
@@ -127,6 +209,10 @@ export const useAuthStore = defineStore('auth', {
         });
         
 
+        if (response.user.status === 'pending') {
+          throw new PendingVerificationError();
+        }
+
         this.setGuardian({
           id: response.user.id,
           email: response.user.email,
@@ -171,6 +257,10 @@ export const useAuthStore = defineStore('auth', {
           email: userCredential.user.email ?? email,
           emailVerified: userCredential.user.emailVerified,
         });
+
+        if (response.user.status === 'pending') {
+          throw new PendingVerificationError();
+        }
 
         this.setGuardian({
           id: response.user.id,
@@ -217,6 +307,23 @@ export const useAuthStore = defineStore('auth', {
           // Ignore Firebase sign out errors
         }
         this.clear();
+      }
+    },
+
+    async completePendingVerification() {
+      const profile = await authApi.profile();
+      if (profile.status !== 'active') {
+        throw new PendingVerificationError();
+      }
+      this.setGuardian({
+        id: profile.id,
+        email: profile.email,
+        role: 'parent',
+        isActive: true,
+      });
+      const token = getIdToken();
+      if (token) {
+        this.setTokens({ accessToken: token, refreshToken: token });
       }
     },
 

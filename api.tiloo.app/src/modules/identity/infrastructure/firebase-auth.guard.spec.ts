@@ -51,6 +51,7 @@ describe('FirebaseAuthGuard', () => {
         firebaseUid: 'fb-uid-1',
         email: 'parent@example.com',
         status: 'active',
+        accountType: 'parent',
         mfaEnabled: false,
         mfaSecret: undefined,
         familyId: 'fam-1',
