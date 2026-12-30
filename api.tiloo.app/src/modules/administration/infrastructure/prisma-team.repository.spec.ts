@@ -79,7 +79,7 @@ describe('PrismaTeamRepository', () => {
     const member = await repository.create({ email: 'admin@tiloo.app', roles: ['ADMIN'] });
 
     expect(mockGuardian.create).toHaveBeenCalledWith({
-      data: { email: 'admin@tiloo.app', emailVerified: false, status: 'active' },
+      data: { email: 'admin@tiloo.app', emailVerified: false, status: 'active', accountType: 'admin' },
     });
     expect(mockUserAdminRole.createMany).toHaveBeenCalledWith({
       data: [{ userId: 'user-1', roleId: 'role-1' }],

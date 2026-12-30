@@ -1,0 +1,305 @@
+:root {
+  --parent-canvas: #f4f7f8;
+  --parent-surface: #ffffff;
+  --parent-ink: #172e35;
+  --parent-muted: #63777d;
+  --parent-border: #dce6e8;
+  --parent-brand: #075865;
+  --parent-brand-soft: #e8f3f3;
+  --parent-shadow: 0 1px 2px rgb(18 45 52 / 5%), 0 8px 24px rgb(18 45 52 / 4%);
+}
+
+html,
+body {
+  min-height: 100%;
+  background: var(--parent-canvas);
+  color: var(--parent-ink);
+}
+
+body {
+  font-family: "Commissioner", sans-serif;
+}
+
+.parent-app {
+  min-height: 100vh;
+  background: var(--parent-canvas);
+  color: var(--parent-ink);
+}
+
+.parent-app .bg-background {
+  background: var(--parent-canvas) !important;
+}
+
+.parent-app .bg-surface-container-lowest,
+.parent-app .bg-surface-container-low {
+  background: var(--parent-surface) !important;
+}
+
+.parent-app .bg-surface-container-low {
+  background: #f7f9fa !important;
+}
+
+.parent-app .text-on-surface,
+.parent-app .text-on-background {
+  color: var(--parent-ink) !important;
+}
+
+.parent-app .text-on-surface-variant,
+.parent-app .text-on-background-variant {
+  color: var(--parent-muted) !important;
+}
+
+.parent-app .border-outline-variant,
+.parent-app .border-outline-variant\/60,
+.parent-app .border-outline-variant\/40 {
+  border-color: var(--parent-border) !important;
+}
+
+.parent-app .bg-primary,
+.parent-app .bg-brand-teal {
+  background: var(--parent-brand) !important;
+}
+
+.parent-app .text-primary,
+.parent-app .text-brand-teal {
+  color: var(--parent-brand) !important;
+}
+
+.parent-app .bg-primary-container,
+.parent-app .bg-brand-soft {
+  background: var(--parent-brand-soft) !important;
+}
+
+.parent-app .text-on-primary,
+.parent-app .text-on-primary-container {
+  color: #ffffff !important;
+}
+
+.parent-app .rounded-xl {
+  border-radius: 14px !important;
+}
+
+.parent-app .rounded-lg {
+  border-radius: 10px !important;
+}
+
+.parent-app button.rounded-full,
+.parent-app a.rounded-full,
+.parent-app input.rounded-full,
+.parent-app select.rounded-full {
+  border-radius: 8px !important;
+}
+
+.parent-app .shadow-sm {
+  box-shadow: var(--parent-shadow) !important;
+}
+
+.parent-app article,
+.parent-app section,
+.parent-app .default-layout main > header {
+  border-color: var(--parent-border);
+}
+
+.parent-app article,
+.parent-app section {
+  background: var(--parent-surface);
+  border-radius: 14px;
+  box-shadow: var(--parent-shadow);
+}
+
+.parent-app input,
+.parent-app select,
+.parent-app textarea {
+  border-color: #cbd9dc !important;
+  background: #ffffff !important;
+}
+
+.parent-app input:focus,
+.parent-app select:focus,
+.parent-app textarea:focus {
+  border-color: var(--parent-brand) !important;
+  outline: 3px solid rgb(7 88 101 / 12%) !important;
+}
+
+.parent-app :is(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid rgb(7 88 101 / 35%) !important;
+  outline-offset: 2px;
+}
+
+.parent-app .default-layout {
+  min-height: 100vh;
+  background: var(--parent-canvas);
+}
+
+.parent-app .default-layout > aside {
+  position: fixed;
+  inset-block: 0;
+  left: 0;
+  z-index: 40;
+  width: 256px;
+  min-height: 100vh;
+  background: #ffffff;
+  border-right: 1px solid var(--parent-border);
+}
+
+.parent-app .default-layout > aside .sidebar-brand {
+  min-height: 68px;
+  border-bottom: 1px solid var(--parent-border);
+}
+
+.parent-app .default-layout > aside nav a {
+  border-radius: 8px !important;
+}
+
+.parent-app .default-layout > aside nav a.bg-primary {
+  background: var(--parent-brand-soft) !important;
+  color: var(--parent-brand) !important;
+  font-weight: 700;
+}
+
+.parent-app .default-layout > aside nav a.bg-primary::before {
+  position: absolute;
+  inset-block: 8px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--parent-brand);
+  content: "";
+}
+
+.parent-app .default-layout main {
+  margin-left: 256px;
+  width: calc(100% - 256px);
+  max-width: 1600px;
+  padding: 32px;
+  padding-bottom: 96px;
+}
+
+.parent-app .default-layout main > header {
+  border: 1px solid var(--parent-border);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: var(--parent-shadow);
+  padding: 24px;
+}
+
+.parent-app .default-layout main > header h1 {
+  color: var(--parent-ink);
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.parent-app .parent-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-height: 68px;
+  margin-left: 256px;
+  border-bottom: 1px solid var(--parent-border);
+  background: rgb(255 255 255 / 94%);
+  backdrop-filter: blur(12px);
+}
+
+.parent-app .parent-mobile-nav {
+  background: #ffffff;
+  border-top: 1px solid var(--parent-border);
+}
+
+.parent-app .auth-page {
+  background: var(--parent-canvas) !important;
+}
+
+.parent-app .auth-page header,
+.parent-app .auth-page footer {
+  background: #ffffff !important;
+  border-color: var(--parent-border) !important;
+}
+
+.parent-app .auth-page article {
+  border: 1px solid var(--parent-border) !important;
+  border-radius: 14px !important;
+  background: #ffffff !important;
+  box-shadow: var(--parent-shadow) !important;
+}
+
+.parent-app .auth-page button,
+.parent-app .auth-page input {
+  border-radius: 8px !important;
+}
+
+@media (max-width: 1023px) {
+  .parent-app .default-layout > aside {
+    display: none;
+  }
+
+  .parent-app .default-layout main {
+    margin-left: 0;
+    width: 100%;
+    padding: 16px;
+    padding-bottom: 96px;
+  }
+
+  .parent-app .parent-topbar {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .parent-app .default-layout main {
+    padding: 16px;
+    padding-bottom: 96px;
+  }
+
+  .parent-app .default-layout main > header {
+    border-radius: 12px;
+    padding: 18px;
+  }
+
+  .parent-app article,
+  .parent-app section {
+    border-radius: 12px;
+  }
+
+  .parent-app table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .parent-app table thead {
+    display: none;
+  }
+
+  .parent-app table tbody,
+  .parent-app table tr,
+  .parent-app table td {
+    display: block;
+    width: 100%;
+  }
+
+  .parent-app table tr {
+    margin-bottom: 12px;
+    padding: 12px;
+    border: 1px solid var(--parent-border);
+    border-radius: 12px;
+  }
+
+  .parent-app table td {
+    padding: 8px 0 !important;
+    border: 0 !important;
+    overflow-wrap: anywhere;
+  }
+
+  .parent-app table td::before {
+    display: block;
+    color: var(--parent-muted);
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .parent-app .overflow-x-auto {
+    overflow-x: visible;
+  }
+}

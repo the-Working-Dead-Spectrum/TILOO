@@ -153,6 +153,26 @@
               </span>
               <span v-else>Créer mon compte</span>
             </button>
+
+            <!-- Séparateur -->
+            <div class="mt-gutter-lg mb-gutter-lg relative">
+              <div class="absolute inset-0 flex items-center">
+                <span class="w-full border-t border-outline-variant/60"></span>
+              </div>
+              <span class="bg-surface-container-lowest px-gutter-md text-label-sm font-label text-on-surface-variant">
+                ou
+              </span>
+            </div>
+
+            <!-- Inscription avec Google -->
+            <button
+              @click="registerWithGoogle"
+              :disabled="isGoogleLoading || isLoading"
+              class="w-full min-h-[44px] px-gutter-lg rounded-full border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-lg flex items-center justify-center gap-gutter-sm hover:bg-surface-container-low transition-colors disabled:opacity-60"
+            >
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">login</span>
+              S'inscrire avec Google
+            </button>
           </form>
 
           <!-- Message d'erreur global -->
@@ -208,6 +228,7 @@ const passwordVisible = ref(false);
 const confirmPasswordVisible = ref(false);
 const isLoading = computed(() => authStore.isLoading);
 const authError = ref<string | null>(null);
+const isGoogleLoading = ref(false);
 
 const errors = ref({
   email: null as string | null,
@@ -273,13 +294,43 @@ async function handleRegister() {
 
   try {
     await authStore.register(registerForm.value.email, registerForm.value.password);
-    await navigateTo('/tableau-de-bord');
+    await navigateTo('/verification-otp');
   } catch (err: any) {
+    if (err instanceof Error && 'code' in err && err.code === 'ACCOUNT_PENDING_VERIFICATION') {
+      await navigateTo('/verification-otp');
+      return;
+    }
     if (err instanceof Error) {
       authError.value = err.message || 'Une erreur est survenue lors de la création du compte.';
     } else {
       authError.value = 'Une erreur est survenue lors de la création du compte.';
     }
+  }
+}
+
+async function registerWithGoogle() {
+  authError.value = null;
+  isGoogleLoading.value = true;
+
+  try {
+    await authStore.loginWithGoogle();
+    if (authStore.guardian && !authStore.guardian.isActive) {
+      await navigateTo('/verification-otp');
+    } else {
+      await navigateTo('/tableau-de-bord');
+    }
+  } catch (err: any) {
+    if (err instanceof Error && 'code' in err && err.code === 'ACCOUNT_PENDING_VERIFICATION') {
+      await navigateTo('/verification-otp');
+      return;
+    }
+    if (err instanceof Error) {
+      authError.value = err.message || 'Une erreur est survenue lors de l\'inscription avec Google.';
+    } else {
+      authError.value = 'Une erreur est survenue lors de l\'inscription avec Google.';
+    }
+  } finally {
+    isGoogleLoading.value = false;
   }
 }
 </script>

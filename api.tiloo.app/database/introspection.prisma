@@ -1,0 +1,399 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model acceptance_proof {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id          String        @db.Uuid
+  terms_version_id String        @db.Uuid
+  accepted_at      DateTime?     @default(now()) @db.Timestamptz(6)
+  terms_version    terms_version @relation(fields: [terms_version_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users            users         @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model admin_role_permissions {
+  role_id       String      @db.Uuid
+  permission_id String      @db.Uuid
+  permissions   permissions @relation(fields: [permission_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  admin_roles   admin_roles @relation(fields: [role_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([role_id, permission_id])
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model admin_roles {
+  id                     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                   String                   @unique @db.VarChar(100)
+  description            String?
+  created_at             DateTime?                @default(now()) @db.Timestamptz(6)
+  admin_role_permissions admin_role_permissions[]
+  user_admin_roles       user_admin_roles[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model announcement {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title        String    @db.VarChar(255)
+  message      String
+  published_at DateTime? @default(now()) @db.Timestamptz(6)
+  expires_at   DateTime? @db.Timestamptz(6)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model audit_log {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  auteur_id    String    @db.Uuid
+  auteur_email String    @db.VarChar(255)
+  action       String    @db.VarChar(100)
+  cible        String    @db.VarChar(255)
+  motif        String?
+  ip           String?   @db.VarChar(45)
+  details      Json?
+  created_at   DateTime? @default(now()) @db.Timestamptz(6)
+  users        users     @relation(fields: [auteur_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([action], map: "idx_audit_log_action")
+  @@index([auteur_id], map: "idx_audit_log_auteur_id")
+  @@index([cible], map: "idx_audit_log_cible")
+  @@index([created_at], map: "idx_audit_log_created_at")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model backup {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type         String    @db.VarChar(20)
+  status       String    @db.VarChar(20)
+  started_at   DateTime? @default(now()) @db.Timestamptz(6)
+  completed_at DateTime? @db.Timestamptz(6)
+  size_bytes   BigInt?
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model children {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  family_id    String    @db.Uuid
+  pseudonym    String    @db.VarChar(255)
+  avatar       String?   @db.VarChar(500)
+  age_band     String?   @db.VarChar(50)
+  language     String?   @db.VarChar(10)
+  profile_code String?   @db.VarChar(100)
+  is_active    Boolean?  @default(true)
+  created_at   DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime? @default(now()) @db.Timestamptz(6)
+  families     families  @relation(fields: [family_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model compatible_device {
+  model      String   @db.VarChar(100)
+  os_version String   @db.VarChar(50)
+  supported  Boolean? @default(true)
+
+  @@id([model, os_version])
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model compliance_request {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type               String    @db.VarChar(50)
+  requester_id       String    @db.Uuid
+  requester_email    String    @db.VarChar(255)
+  status             String?   @default("pending") @db.VarChar(50)
+  motif              String?
+  identity_verified  Boolean?  @default(false)
+  executed_at        DateTime? @db.Timestamptz(6)
+  proof_of_execution String?
+  created_at         DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime? @default(now()) @db.Timestamptz(6)
+  users              users     @relation(fields: [requester_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model device_push_tokens {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id      String    @db.Uuid
+  device_id    String?   @db.Uuid
+  fcm_token    String
+  platform     String    @db.VarChar(20)
+  status       String?   @default("active") @db.VarChar(20)
+  last_seen_at DateTime? @db.Timestamptz(6)
+  created_at   DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime? @default(now()) @db.Timestamptz(6)
+  users        users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([fcm_token], map: "idx_device_push_tokens_fcm_token")
+  @@index([status], map: "idx_device_push_tokens_status")
+  @@index([user_id], map: "idx_device_push_tokens_user_id")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model device_sync_status {
+  device_id      String    @id @db.VarChar(255)
+  last_sync_at   DateTime? @db.Timestamptz(6)
+  pending_events Int?      @default(0)
+  errors         Int?      @default(0)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model device_version {
+  version             String   @id @db.VarChar(50)
+  device_count        Int?     @default(0)
+  is_minimum_required Boolean? @default(false)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model devices {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  family_id        String?   @db.Uuid
+  name             String    @db.VarChar(255)
+  version          String?   @db.VarChar(50)
+  sync_status      String?   @default("pending") @db.VarChar(20)
+  is_active        Boolean?  @default(true)
+  revoked_at       DateTime? @db.Timestamptz(6)
+  revocation_motif String?
+  created_at       DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime? @default(now()) @db.Timestamptz(6)
+  families         families? @relation(fields: [family_id], references: [id], onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model educational_content {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title        String    @db.VarChar(255)
+  description  String?
+  category     String    @db.VarChar(100)
+  age_band     String    @db.VarChar(50)
+  language     String    @db.VarChar(10)
+  url          String
+  rights_proof String?
+  status       String?   @default("brouillon") @db.VarChar(20)
+  preview_url  String?
+  published_at DateTime? @db.Timestamptz(6)
+  withdrawn_at DateTime? @db.Timestamptz(6)
+  created_at   DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model families {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name             String?          @db.VarChar(255)
+  timezone         String?          @default("UTC") @db.VarChar(100)
+  is_suspended     Boolean?         @default(false)
+  suspension_motif String?
+  suspended_at     DateTime?        @db.Timestamptz(6)
+  reactivated_at   DateTime?        @db.Timestamptz(6)
+  created_at       DateTime?        @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime?        @default(now()) @db.Timestamptz(6)
+  children         children[]
+  devices          devices[]
+  support_ticket   support_ticket[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model incident {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title       String    @db.VarChar(255)
+  description String
+  severity    String    @db.VarChar(20)
+  status      String?   @default("ouvert") @db.VarChar(20)
+  reported_at DateTime? @default(now()) @db.Timestamptz(6)
+  resolved_at DateTime? @db.Timestamptz(6)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model notification_provider_status {
+  provider     String    @id @db.VarChar(100)
+  status       String    @db.VarChar(20)
+  last_sent_at DateTime? @db.Timestamptz(6)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model permissions {
+  id                     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                   String                   @unique @db.VarChar(100)
+  description            String?
+  created_at             DateTime?                @default(now()) @db.Timestamptz(6)
+  admin_role_permissions admin_role_permissions[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model provider {
+  id              String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name            String @db.VarChar(255)
+  hosting_country String @db.VarChar(100)
+  service         String @db.VarChar(255)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model restore_test {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  status    String    @db.VarChar(20)
+  tested_at DateTime? @default(now()) @db.Timestamptz(6)
+  notes     String?
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model retention_policy {
+  data_type     String    @id @db.VarChar(100)
+  duration_days Int
+  last_purge_at DateTime? @db.Timestamptz(6)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model service_health {
+  service          String    @id @db.VarChar(100)
+  status           String    @db.VarChar(20)
+  response_time_ms Int
+  last_checked     DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model site_report {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  site_id      String    @db.Uuid
+  reporter_id  String?   @db.Uuid
+  reason       String
+  status       String?   @default("ouvert") @db.VarChar(20)
+  created_at   DateTime? @default(now()) @db.Timestamptz(6)
+  processed_at DateTime? @db.Timestamptz(6)
+  users        users?    @relation(fields: [reporter_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sites        sites     @relation(fields: [site_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sites {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String        @db.VarChar(255)
+  url         String
+  age_band    String        @db.VarChar(50)
+  category    String        @db.VarChar(100)
+  status      String?       @default("propose") @db.VarChar(20)
+  created_at  DateTime?     @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime?     @default(now()) @db.Timestamptz(6)
+  site_report site_report[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model support_ticket {
+  id                                        String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title                                     String            @db.VarChar(255)
+  description                               String
+  family_id                                 String?           @db.Uuid
+  status                                    String?           @default("ouvert") @db.VarChar(20)
+  assignee_id                               String?           @db.Uuid
+  created_by_id                             String            @db.Uuid
+  created_at                                DateTime?         @default(now()) @db.Timestamptz(6)
+  updated_at                                DateTime?         @default(now()) @db.Timestamptz(6)
+  resolved_at                               DateTime?         @db.Timestamptz(6)
+  users_support_ticket_assignee_idTousers   users?            @relation("support_ticket_assignee_idTousers", fields: [assignee_id], references: [id], onUpdate: NoAction)
+  users_support_ticket_created_by_idTousers users             @relation("support_ticket_created_by_idTousers", fields: [created_by_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  families                                  families?         @relation(fields: [family_id], references: [id], onUpdate: NoAction)
+  ticket_response                           ticket_response[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model terms_version {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type             String             @db.VarChar(50)
+  version          String             @db.VarChar(50)
+  content          String
+  effective_from   DateTime           @db.Timestamptz(6)
+  acceptance_proof acceptance_proof[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model ticket_response {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ticket_id      String         @db.Uuid
+  author_id      String         @db.Uuid
+  author_email   String         @db.VarChar(255)
+  message        String
+  created_at     DateTime?      @default(now()) @db.Timestamptz(6)
+  users          users          @relation(fields: [author_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  support_ticket support_ticket @relation(fields: [ticket_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model user_admin_roles {
+  user_id     String      @db.Uuid
+  role_id     String      @db.Uuid
+  admin_roles admin_roles @relation(fields: [role_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users       users       @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([user_id, role_id])
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model user_auth_providers {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id      String    @db.Uuid
+  provider     String    @db.VarChar(50)
+  provider_uid String    @db.VarChar(255)
+  email        String?   @db.VarChar(255)
+  linked_at    DateTime? @default(now()) @db.Timestamptz(6)
+  created_at   DateTime? @default(now()) @db.Timestamptz(6)
+  users        users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([provider, provider_uid])
+  @@index([provider, provider_uid], map: "idx_user_auth_providers_provider_uid")
+  @@index([user_id], map: "idx_user_auth_providers_user_id")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model user_sessions {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id          String    @db.Uuid
+  device_id        String?   @db.Uuid
+  last_activity_at DateTime? @default(now()) @db.Timestamptz(6)
+  revoked_at       DateTime? @db.Timestamptz(6)
+  created_at       DateTime? @default(now()) @db.Timestamptz(6)
+  expires_at       DateTime? @db.Timestamptz(6)
+  users            users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([revoked_at], map: "idx_user_sessions_revoked")
+  @@index([user_id], map: "idx_user_sessions_user_id")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model users {
+  id                                                 String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  firebase_uid                                       String                @unique @db.VarChar(255)
+  email                                              String                @db.VarChar(255)
+  email_verified                                     Boolean?              @default(false)
+  phone_number                                       String?               @db.VarChar(50)
+  display_name                                       String?               @db.VarChar(255)
+  photo_url                                          String?
+  status                                             String?               @default("active") @db.VarChar(50)
+  mfa_enabled                                        Boolean?              @default(false)
+  mfa_secret                                         String?               @db.VarChar(255)
+  mfa_type                                           String?               @db.VarChar(20)
+  created_at                                         DateTime?             @default(now()) @db.Timestamptz(6)
+  updated_at                                         DateTime?             @default(now()) @db.Timestamptz(6)
+  deleted_at                                         DateTime?             @db.Timestamptz(6)
+  family_id                                          String?               @db.Uuid
+  firebaseUid                                        String?               @unique
+  acceptance_proof                                   acceptance_proof[]
+  audit_log                                          audit_log[]
+  compliance_request                                 compliance_request[]
+  device_push_tokens                                 device_push_tokens[]
+  site_report                                        site_report[]
+  support_ticket_support_ticket_assignee_idTousers   support_ticket[]      @relation("support_ticket_assignee_idTousers")
+  support_ticket_support_ticket_created_by_idTousers support_ticket[]      @relation("support_ticket_created_by_idTousers")
+  ticket_response                                    ticket_response[]
+  user_admin_roles                                   user_admin_roles[]
+  user_auth_providers                                user_auth_providers[]
+  user_sessions                                      user_sessions[]
+
+  @@index([email], map: "idx_users_email")
+  @@index([firebase_uid], map: "idx_users_firebase_uid")
+  @@index([status], map: "idx_users_status")
+}

@@ -68,6 +68,8 @@ export class PrismaUserRepository implements UserRepository {
         legacyFirebaseUid: data.firebaseUid ?? null,
         emailVerified: data.emailVerified ?? false,
         familyId,
+        status: data.status ?? 'active',
+        accountType: data.accountType ?? 'parent',
       },
     });
     return this.mapToDomain(record);
@@ -90,6 +92,7 @@ export class PrismaUserRepository implements UserRepository {
     if (args.data.email !== undefined) updateData.email = args.data.email;
     if (args.data.emailVerified !== undefined) updateData.emailVerified = args.data.emailVerified;
     if (args.data.status !== undefined) updateData.status = args.data.status;
+    if (args.data.accountType !== undefined) updateData.accountType = args.data.accountType;
     if (args.data.mfaEnabled !== undefined) updateData.mfaEnabled = args.data.mfaEnabled;
     if (args.data.mfaSecret !== undefined) updateData.mfaSecret = args.data.mfaSecret;
     if (args.data.mfaType !== undefined) updateData.mfaType = args.data.mfaType;
@@ -113,6 +116,7 @@ export class PrismaUserRepository implements UserRepository {
 
   private mapToDomain(record: any): User {
     if (
+      record.status !== 'pending' &&
       record.status !== 'active' &&
       record.status !== 'suspended' &&
       record.status !== 'deleted'
@@ -129,6 +133,7 @@ export class PrismaUserRepository implements UserRepository {
       displayName: record.displayName ?? undefined,
       photoUrl: record.photoUrl ?? undefined,
       status: record.status,
+      accountType: record.accountType,
       mfaEnabled: record.mfaEnabled,
       mfaSecret: record.mfaSecret ?? undefined,
       mfaType: record.mfaType ?? undefined,

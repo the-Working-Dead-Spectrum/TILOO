@@ -265,7 +265,7 @@ export const authApi = {
     apiRequest<{
       user: { id: string; email: string; status: string };
       isNewUser: boolean;
-    }>('/auth/sync', {
+    }>('/auth/admin/sync', {
       method: 'POST',
       body: JSON.stringify(dto)
     }),
