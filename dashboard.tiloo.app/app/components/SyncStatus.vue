@@ -28,12 +28,12 @@
       </thead>
       <tbody>
         <tr v-for="s of sync" :key="s.deviceId" class="border-b border-outline-variant/10 hover:bg-surface-container-low transition-colors">
-          <td class="font-body text-body-md text-on-surface py-gutter-sm">{{ s.deviceId }}</td>
-          <td class="font-body text-body-md text-on-surface py-gutter-sm text-right mono">
+          <td data-label="Appareil" class="font-body text-body-md text-on-surface py-gutter-sm">{{ s.deviceId }}</td>
+          <td data-label="Dernière sync" class="font-body text-body-md text-on-surface py-gutter-sm text-right mono">
             {{ s.lastSyncAt ? new Date(s.lastSyncAt).toLocaleString('fr-FR') : '—' }}
           </td>
-          <td class="font-body text-body-md text-on-surface py-gutter-sm text-right">{{ s.pendingEvents }}</td>
-          <td
+          <td data-label="Événements en attente" class="font-body text-body-md text-on-surface py-gutter-sm text-right">{{ s.pendingEvents }}</td>
+          <td data-label="Erreurs"
             class="font-body text-body-md py-gutter-sm text-right"
             :class="{
               'text-error': s.errors > 0,
@@ -42,7 +42,7 @@
           >
             {{ s.errors }}
           </td>
-          <td class="py-gutter-sm">
+          <td data-label="Statut" class="py-gutter-sm">
             <StatusBadge
               :status="s.errors > 0 ? 'down' : s.pendingEvents > 0 ? 'degraded' : 'healthy'"
             />

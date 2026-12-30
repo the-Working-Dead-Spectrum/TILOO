@@ -1,0 +1,403 @@
+The `fromJSON` method is deprecated. Please use the `JWT` constructor instead. For more details, see https://cloud.google.com/docs/authentication/external/externally-sourced-credentials.
+prisma:query SELECT 1
+prisma:query BEGIN
+prisma:query DEALLOCATE ALL
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query SELECT "public"."users"."id", "public"."users"."email", "public"."users"."firebaseUid", "public"."users"."firebase_uid", "public"."users"."email_verified", "public"."users"."phone_number", "public"."users"."display_name", "public"."users"."photo_url", "public"."users"."status", "public"."users"."mfa_enabled", "public"."users"."mfa_secret", "public"."users"."mfa_type", "public"."users"."family_id", "public"."users"."created_at", "public"."users"."updated_at", "public"."users"."deleted_at" FROM "public"."users" WHERE ("public"."users"."firebaseUid" = $1 OR "public"."users"."firebase_uid" = $2) ORDER BY "public"."users"."id" ASC LIMIT $3 OFFSET $4
+prisma:query COMMIT
+prisma:query BEGIN
+prisma:query DEALLOCATE ALL
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query BEGIN
+prisma:query DEALLOCATE ALL
+prisma:query SELECT "public"."users"."id", "public"."users"."email", "public"."users"."firebaseUid", "public"."users"."firebase_uid", "public"."users"."email_verified", "public"."users"."phone_number", "public"."users"."display_name", "public"."users"."photo_url", "public"."users"."status", "public"."users"."mfa_enabled", "public"."users"."mfa_secret", "public"."users"."mfa_type", "public"."users"."family_id", "public"."users"."created_at", "public"."users"."updated_at", "public"."users"."deleted_at" FROM "public"."users" WHERE ("public"."users"."firebaseUid" = $1 OR "public"."users"."firebase_uid" = $2) ORDER BY "public"."users"."id" ASC LIMIT $3 OFFSET $4
+prisma:query COMMIT
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query SELECT "public"."users"."id", "public"."users"."email", "public"."users"."firebaseUid", "public"."users"."firebase_uid", "public"."users"."email_verified", "public"."users"."phone_number", "public"."users"."display_name", "public"."users"."photo_url", "public"."users"."status", "public"."users"."mfa_enabled", "public"."users"."mfa_secret", "public"."users"."mfa_type", "public"."users"."family_id", "public"."users"."created_at", "public"."users"."updated_at", "public"."users"."deleted_at" FROM "public"."users" WHERE ("public"."users"."firebaseUid" = $1 OR "public"."users"."firebase_uid" = $2) ORDER BY "public"."users"."id" ASC LIMIT $3 OFFSET $4
+prisma:query COMMIT
+prisma:query BEGIN
+prisma:query DEALLOCATE ALL
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query SELECT "public"."users"."id", "public"."users"."email", "public"."users"."firebaseUid", "public"."users"."firebase_uid", "public"."users"."email_verified", "public"."users"."phone_number", "public"."users"."display_name", "public"."users"."photo_url", "public"."users"."status", "public"."users"."mfa_enabled", "public"."users"."mfa_secret", "public"."users"."mfa_type", "public"."users"."family_id", "public"."users"."created_at", "public"."users"."updated_at", "public"."users"."deleted_at" FROM "public"."users" WHERE ("public"."users"."firebaseUid" = $1 OR "public"."users"."firebase_uid" = $2) ORDER BY "public"."users"."id" ASC LIMIT $3 OFFSET $4
+prisma:query COMMIT
+prisma:query BEGIN
+prisma:query DEALLOCATE ALL
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query SELECT "public"."users"."id", "public"."users"."email", "public"."users"."firebaseUid", "public"."users"."firebase_uid", "public"."users"."email_verified", "public"."users"."phone_number", "public"."users"."display_name", "public"."users"."photo_url", "public"."users"."status", "public"."users"."mfa_enabled", "public"."users"."mfa_secret", "public"."users"."mfa_type", "public"."users"."family_id", "public"."users"."created_at", "public"."users"."updated_at", "public"."users"."deleted_at" FROM "public"."users" WHERE ("public"."users"."id" = $1 AND 1=1) LIMIT $2 OFFSET $3
+prisma:query COMMIT
+prisma:query BEGIN
+prisma:query DEALLOCATE ALL
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query SELECT "public"."user_admin_roles"."user_id", "public"."user_admin_roles"."role_id" FROM "public"."user_admin_roles" WHERE "public"."user_admin_roles"."user_id" = $1 OFFSET $2
+prisma:query SELECT "public"."admin_roles"."id", "public"."admin_roles"."name", "public"."admin_roles"."description", "public"."admin_roles"."created_at" FROM "public"."admin_roles" WHERE "public"."admin_roles"."id" IN ($1) OFFSET $2
+prisma:query COMMIT
+prisma:query BEGIN
+prisma:query DEALLOCATE ALL
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query SELECT "public"."users"."id", "public"."users"."email", "public"."users"."firebaseUid", "public"."users"."firebase_uid", "public"."users"."email_verified", "public"."users"."phone_number", "public"."users"."display_name", "public"."users"."photo_url", "public"."users"."status", "public"."users"."mfa_enabled", "public"."users"."mfa_secret", "public"."users"."mfa_type", "public"."users"."family_id", "public"."users"."created_at", "public"."users"."updated_at", "public"."users"."deleted_at" FROM "public"."users" WHERE ("public"."users"."firebaseUid" = $1 OR "public"."users"."firebase_uid" = $2) ORDER BY "public"."users"."id" ASC LIMIT $3 OFFSET $4
+prisma:query COMMIT
+prisma:query BEGIN
+prisma:query DEALLOCATE ALL
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query SELECT "public"."user_admin_roles"."user_id", "public"."user_admin_roles"."role_id" FROM "public"."user_admin_roles" WHERE "public"."user_admin_roles"."user_id" = $1 OFFSET $2
+prisma:query SELECT "public"."admin_roles"."id", "public"."admin_roles"."name", "public"."admin_roles"."description", "public"."admin_roles"."created_at" FROM "public"."admin_roles" WHERE "public"."admin_roles"."id" IN ($1) OFFSET $2
+prisma:query COMMIT
+prisma:query SELECT 1
+prisma:query BEGIN
+prisma:query DEALLOCATE ALL
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query 
+      SELECT
+        (SELECT COUNT(*) FROM families) AS total_families,
+        (SELECT COUNT(*) FROM children) AS total_enfants,
+        (SELECT COUNT(*) FROM devices) AS total_appareils,
+        (SELECT COUNT(DISTINCT family_id) FROM devices
+          WHERE updated_at >= NOW() - INTERVAL '30 days') AS familles_actives_30j,
+        (SELECT COUNT(*) FROM devices WHERE is_active = false) AS autorisations_retirees
+    
+prisma:query COMMIT
+prisma:query BEGIN
+prisma:query BEGIN
+prisma:query DEALLOCATE ALL
+prisma:query DEALLOCATE ALL
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query SELECT "public"."users"."id", "public"."users"."email", "public"."users"."firebaseUid", "public"."users"."firebase_uid", "public"."users"."email_verified", "public"."users"."phone_number", "public"."users"."display_name", "public"."users"."photo_url", "public"."users"."status", "public"."users"."mfa_enabled", "public"."users"."mfa_secret", "public"."users"."mfa_type", "public"."users"."family_id", "public"."users"."created_at", "public"."users"."updated_at", "public"."users"."deleted_at" FROM "public"."users" WHERE ("public"."users"."firebaseUid" = $1 OR "public"."users"."firebase_uid" = $2) ORDER BY "public"."users"."id" ASC LIMIT $3 OFFSET $4
+prisma:query SELECT "public"."users"."id", "public"."users"."email", "public"."users"."firebaseUid", "public"."users"."firebase_uid", "public"."users"."email_verified", "public"."users"."phone_number", "public"."users"."display_name", "public"."users"."photo_url", "public"."users"."status", "public"."users"."mfa_enabled", "public"."users"."mfa_secret", "public"."users"."mfa_type", "public"."users"."family_id", "public"."users"."created_at", "public"."users"."updated_at", "public"."users"."deleted_at" FROM "public"."users" WHERE ("public"."users"."firebaseUid" = $1 OR "public"."users"."firebase_uid" = $2) ORDER BY "public"."users"."id" ASC LIMIT $3 OFFSET $4
+prisma:query COMMIT
+prisma:query COMMIT
+prisma:query BEGIN
+prisma:query BEGIN
+prisma:query BEGIN
+prisma:query SELECT 1
+prisma:query BEGIN
+prisma:query DEALLOCATE ALL
+prisma:query DEALLOCATE ALL
+prisma:query BEGIN
+prisma:query DEALLOCATE ALL
+prisma:query BEGIN
+prisma:query DEALLOCATE ALL
+prisma:query DEALLOCATE ALL
+prisma:query DEALLOCATE ALL
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query SELECT "public"."user_admin_roles"."user_id", "public"."user_admin_roles"."role_id" FROM "public"."user_admin_roles" WHERE "public"."user_admin_roles"."user_id" = $1 OFFSET $2
+prisma:query SELECT "public"."users"."id", "public"."users"."email", "public"."users"."firebaseUid", "public"."users"."firebase_uid", "public"."users"."email_verified", "public"."users"."phone_number", "public"."users"."display_name", "public"."users"."photo_url", "public"."users"."status", "public"."users"."mfa_enabled", "public"."users"."mfa_secret", "public"."users"."mfa_type", "public"."users"."family_id", "public"."users"."created_at", "public"."users"."updated_at", "public"."users"."deleted_at" FROM "public"."users" WHERE ("public"."users"."firebaseUid" = $1 OR "public"."users"."firebase_uid" = $2) ORDER BY "public"."users"."id" ASC LIMIT $3 OFFSET $4
+prisma:query SELECT "public"."users"."id", "public"."users"."email", "public"."users"."firebaseUid", "public"."users"."firebase_uid", "public"."users"."email_verified", "public"."users"."phone_number", "public"."users"."display_name", "public"."users"."photo_url", "public"."users"."status", "public"."users"."mfa_enabled", "public"."users"."mfa_secret", "public"."users"."mfa_type", "public"."users"."family_id", "public"."users"."created_at", "public"."users"."updated_at", "public"."users"."deleted_at" FROM "public"."users" WHERE ("public"."users"."firebaseUid" = $1 OR "public"."users"."firebase_uid" = $2) ORDER BY "public"."users"."id" ASC LIMIT $3 OFFSET $4
+prisma:query SELECT "public"."users"."id", "public"."users"."email", "public"."users"."firebaseUid", "public"."users"."firebase_uid", "public"."users"."email_verified", "public"."users"."phone_number", "public"."users"."display_name", "public"."users"."photo_url", "public"."users"."status", "public"."users"."mfa_enabled", "public"."users"."mfa_secret", "public"."users"."mfa_type", "public"."users"."family_id", "public"."users"."created_at", "public"."users"."updated_at", "public"."users"."deleted_at" FROM "public"."users" WHERE ("public"."users"."firebaseUid" = $1 OR "public"."users"."firebase_uid" = $2) ORDER BY "public"."users"."id" ASC LIMIT $3 OFFSET $4
+prisma:query COMMIT
+prisma:query SELECT "public"."users"."id", "public"."users"."email", "public"."users"."firebaseUid", "public"."users"."firebase_uid", "public"."users"."email_verified", "public"."users"."phone_number", "public"."users"."display_name", "public"."users"."photo_url", "public"."users"."status", "public"."users"."mfa_enabled", "public"."users"."mfa_secret", "public"."users"."mfa_type", "public"."users"."family_id", "public"."users"."created_at", "public"."users"."updated_at", "public"."users"."deleted_at" FROM "public"."users" WHERE ("public"."users"."firebaseUid" = $1 OR "public"."users"."firebase_uid" = $2) ORDER BY "public"."users"."id" ASC LIMIT $3 OFFSET $4
+prisma:query COMMIT
+prisma:query SELECT "public"."admin_roles"."id", "public"."admin_roles"."name", "public"."admin_roles"."description", "public"."admin_roles"."created_at" FROM "public"."admin_roles" WHERE "public"."admin_roles"."id" IN ($1) OFFSET $2
+prisma:query SELECT "public"."user_admin_roles"."user_id", "public"."user_admin_roles"."role_id" FROM "public"."user_admin_roles" WHERE "public"."user_admin_roles"."user_id" = $1 OFFSET $2
+prisma:query BEGIN
+prisma:query COMMIT
+prisma:query COMMIT
+prisma:query BEGIN
+prisma:query COMMIT
+prisma:query DEALLOCATE ALL
+prisma:query BEGIN
+prisma:query DEALLOCATE ALL
+prisma:query BEGIN
+prisma:query BEGIN
+prisma:query SELECT "public"."admin_roles"."id", "public"."admin_roles"."name", "public"."admin_roles"."description", "public"."admin_roles"."created_at" FROM "public"."admin_roles" WHERE "public"."admin_roles"."id" IN ($1) OFFSET $2
+prisma:query DEALLOCATE ALL
+prisma:query DEALLOCATE ALL
+prisma:query DEALLOCATE ALL
+prisma:query COMMIT
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query SELECT "public"."user_admin_roles"."user_id", "public"."user_admin_roles"."role_id" FROM "public"."user_admin_roles" WHERE "public"."user_admin_roles"."user_id" = $1 OFFSET $2
+prisma:query SELECT "public"."user_admin_roles"."user_id", "public"."user_admin_roles"."role_id" FROM "public"."user_admin_roles" WHERE "public"."user_admin_roles"."user_id" = $1 OFFSET $2
+prisma:query 
+      SELECT service, status, response_time_ms as "responseTimeMs", last_checked as "lastChecked"
+       FROM service_health ORDER BY service
+    
+prisma:query SELECT "public"."user_admin_roles"."user_id", "public"."user_admin_roles"."role_id" FROM "public"."user_admin_roles" WHERE "public"."user_admin_roles"."user_id" = $1 OFFSET $2
+prisma:query SELECT "public"."user_admin_roles"."user_id", "public"."user_admin_roles"."role_id" FROM "public"."user_admin_roles" WHERE "public"."user_admin_roles"."user_id" = $1 OFFSET $2
+prisma:query SELECT "public"."admin_roles"."id", "public"."admin_roles"."name", "public"."admin_roles"."description", "public"."admin_roles"."created_at" FROM "public"."admin_roles" WHERE "public"."admin_roles"."id" IN ($1) OFFSET $2
+prisma:query COMMIT
+prisma:query SELECT "public"."admin_roles"."id", "public"."admin_roles"."name", "public"."admin_roles"."description", "public"."admin_roles"."created_at" FROM "public"."admin_roles" WHERE "public"."admin_roles"."id" IN ($1) OFFSET $2
+prisma:query COMMIT
+prisma:query COMMIT
+prisma:query SELECT "public"."admin_roles"."id", "public"."admin_roles"."name", "public"."admin_roles"."description", "public"."admin_roles"."created_at" FROM "public"."admin_roles" WHERE "public"."admin_roles"."id" IN ($1) OFFSET $2
+prisma:query BEGIN
+prisma:query SELECT "public"."admin_roles"."id", "public"."admin_roles"."name", "public"."admin_roles"."description", "public"."admin_roles"."created_at" FROM "public"."admin_roles" WHERE "public"."admin_roles"."id" IN ($1) OFFSET $2
+prisma:query COMMIT
+prisma:query DEALLOCATE ALL
+prisma:query COMMIT
+prisma:query BEGIN
+prisma:query BEGIN
+prisma:query DEALLOCATE ALL
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query DEALLOCATE ALL
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query 
+      SELECT id, status, tested_at as "testedAt", notes
+       FROM restore_test ORDER BY tested_at DESC
+    
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query COMMIT
+prisma:query 
+      SELECT provider, status, last_sent_at as "lastSentAt"
+       FROM notification_provider_status ORDER BY provider
+    
+prisma:query SELECT "public"."users"."id", "public"."users"."email", "public"."users"."firebaseUid", "public"."users"."firebase_uid", "public"."users"."email_verified", "public"."users"."phone_number", "public"."users"."display_name", "public"."users"."photo_url", "public"."users"."status", "public"."users"."mfa_enabled", "public"."users"."mfa_secret", "public"."users"."mfa_type", "public"."users"."family_id", "public"."users"."created_at", "public"."users"."updated_at", "public"."users"."deleted_at" FROM "public"."users" WHERE ("public"."users"."firebaseUid" = $1 OR "public"."users"."firebase_uid" = $2) ORDER BY "public"."users"."id" ASC LIMIT $3 OFFSET $4
+prisma:query COMMIT
+prisma:query COMMIT
+prisma:query BEGIN
+prisma:query BEGIN
+prisma:query BEGIN
+prisma:query BEGIN
+prisma:query DEALLOCATE ALL
+prisma:query DEALLOCATE ALL
+prisma:query DEALLOCATE ALL
+prisma:query DEALLOCATE ALL
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query 
+      SELECT id, type, status, started_at as "startedAt", completed_at as "completedAt", size_bytes as "sizeBytes"
+       FROM backup ORDER BY started_at DESC
+    
+prisma:query 
+      SELECT device_id as "deviceId", last_sync_at as "lastSyncAt",
+              pending_events as "pendingEvents", errors
+       FROM device_sync_status ORDER BY last_sync_at DESC
+    
+prisma:query SELECT "public"."user_admin_roles"."user_id", "public"."user_admin_roles"."role_id" FROM "public"."user_admin_roles" WHERE "public"."user_admin_roles"."user_id" = $1 OFFSET $2
+prisma:query 
+      SELECT version, device_count as "deviceCount", is_minimum_required as "isMinimumRequired"
+       FROM device_version ORDER BY version DESC
+    
+prisma:query COMMIT
+prisma:query COMMIT
+prisma:query COMMIT
+prisma:query SELECT "public"."admin_roles"."id", "public"."admin_roles"."name", "public"."admin_roles"."description", "public"."admin_roles"."created_at" FROM "public"."admin_roles" WHERE "public"."admin_roles"."id" IN ($1) OFFSET $2
+prisma:query COMMIT
+prisma:query BEGIN
+prisma:query DEALLOCATE ALL
+prisma:query 
+    SELECT
+      set_config('app.user_id', $1, true),
+      set_config('app.family_id', $2, true),
+      set_config('app.firebase_uid', $3, true),
+      set_config('app.verified_email', $4, true),
+      set_config('app.admin_access', $5, true)
+  
+prisma:query 
+      SELECT model, os_version as "osVersion", supported
+       FROM compatible_device ORDER BY model
+    
+prisma:query COMMIT

@@ -1,17 +1,21 @@
 <template>
   <div class="space-y-section">
     <header class="mb-gutter-lg">
-      <h1 class="font-headline text-headline-lg text-on-surface">Double authentification (MFA)</h1>
-      <p class="font-body text-body-md text-on-source-variant mt-gutter-xs">
-        Configurez la double authentification pour sécuriser votre compte administrateur.
-      </p>
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
+        <div>
+          <h1 class="font-headline text-headline-lg text-ink">Double authentification (MFA)</h1>
+          <p class="font-body text-body-md text-muted-text mt-gutter-xs">
+            Configurez la double authentification pour sécuriser votre compte administrateur.
+          </p>
+        </div>
+      </div>
     </header>
 
     <div v-if="loading" class="flex items-center justify-center py-gutter-xl">
-      <span class="material-symbols-outlined text-[32px] text-outline-variant" aria-hidden="true">hourglass_empty</span>
+      <LoadingSkeleton variant="cards" :count="1" />
     </div>
 
-    <div v-else-if="setupError" class="mt-gutter-md p-gutter-md rounded-lg bg-error-container text-on-error-container">
+    <div v-else-if="setupError" class="mt-gutter-md p-gutter-md rounded-md bg-error-container text-on-error-container">
       <span class="font-body text-body-md">{{ setupError }}</span>
     </div>
 
@@ -21,9 +25,9 @@
     </div>
 
     <div v-else>
-      <article class="rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-lg shadow-sm">
-        <h2 class="font-title text-title-md text-on-surface mb-gutter-md">Configurer la MFA (TOTP)</h2>
-        <p class="font-body text-body-md text-on-surface-variant mb-gutter-lg">
+      <article class="rounded-lg border border-border bg-surface p-gutter-lg shadow-sm">
+        <h2 class="font-title text-title-md text-ink mb-gutter-md">Configurer la MFA (TOTP)</h2>
+        <p class="font-body text-body-md text-muted-text mb-gutter-lg">
           Scannez le QR code avec votre application d'authentification (Google Authenticator, Authy, etc.) puis saisissez le code à 6 chiffres pour activer la MFA.
         </p>
 
@@ -32,36 +36,36 @@
             <img
               :src="qrCodeUrl"
               alt="QR Code MFA"
-              class="w-64 h-64 border border-outline-variant rounded-lg p-gutter-sm bg-surface-container-lowest"
+              class="w-64 h-64 border border-border rounded-md p-gutter-sm bg-surface"
             />
-            <p class="font-label text-label-sm text-on-surface-variant mt-gutter-sm">
-              Clé secrète : <span class="font-mono text-body-sm text-on-surface">{{ secret }}</span>
+            <p class="font-label text-label-sm text-muted-text mt-gutter-sm">
+              Clé secrète : <span class="font-mono text-body-sm text-ink">{{ secret }}</span>
             </p>
           </div>
         </div>
 
         <form @submit.prevent="handleVerify" class="space-y-gutter-md">
           <div class="flex flex-col gap-gutter-xs">
-            <label class="font-label text-label-sm text-on-surface">Code de vérification (6 chiffres)</label>
+            <label class="font-label text-label-sm text-ink">Code de vérification (6 chiffres)</label>
             <input
               v-model="verificationToken"
               type="text"
               placeholder="123456"
               maxlength="6"
-              class="w-full min-h-[44px] px-gutter-lg rounded-full border border-outline-variant bg-surface-container-low text-on-surface font-mono text-lg font-label focus:outline-none focus:ring-0 transition-colors"
+              class="w-full min-h-[44px] px-gutter-lg rounded-md border border-border bg-surface text-ink font-mono text-lg font-label focus:outline-none focus:ring-0 transition-colors"
               required
             />
           </div>
           <button
             type="submit"
             :disabled="verifying"
-            class="px-gutter-md py-gutter-sm rounded-lg bg-primary text-on-primary font-label text-label-sm hover:bg-primary-container transition-colors disabled:bg-outline-variant disabled:text-on-surface-variant"
+            class="px-gutter-md py-gutter-sm rounded-md bg-brand-teal text-on-primary font-label text-label-sm hover:bg-brand-soft transition-colors disabled:bg-surface-container-low disabled:text-muted-text"
           >
             {{ verifying ? 'Vérification...' : 'Activer la MFA' }}
           </button>
         </form>
 
-        <div v-if="verifyError" class="mt-gutter-md p-gutter-md rounded-lg bg-error-container text-on-error-container">
+        <div v-if="verifyError" class="mt-gutter-md p-gutter-md rounded-md bg-error-container text-on-error-container">
           <span class="font-body text-body-md">{{ verifyError }}</span>
         </div>
       </article>
@@ -74,6 +78,7 @@ import { ref, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
 import { authApi, setMfaProof, ApiError } from '~/utils/api';
 import QRCode from 'qrcode';
+import LoadingSkeleton from '~/components/ui/LoadingSkeleton.vue';
 
 const authStore = useAuthStore();
 

@@ -9,6 +9,7 @@ import type {
   AdminAuditFilter,
   Device,
   StatsFilter,
+  StatsIndicator,
   StatsResult,
 } from '../domain/interfaces.js';
 
@@ -180,6 +181,45 @@ export class PrismaAdminRepository implements AdminRepository {
       masked,
       periodeCalcul: '30 derniers jours',
       dateDerniereActualisation: new Date(),
+    };
+  }
+
+  async countAllStats(
+    minFamilies = 10,
+  ): Promise<Record<StatsIndicator, StatsResult>> {
+    const result = await this.prisma.$queryRaw(sql`
+      SELECT
+        (SELECT COUNT(*) FROM families) AS total_families,
+        (SELECT COUNT(*) FROM children) AS total_enfants,
+        (SELECT COUNT(*) FROM devices) AS total_appareils,
+        (SELECT COUNT(DISTINCT family_id) FROM devices
+          WHERE updated_at >= NOW() - INTERVAL '30 days') AS familles_actives_30j,
+        (SELECT COUNT(*) FROM devices WHERE is_active = false) AS autorisations_retirees
+    `);
+    const rows = result as Array<Record<StatsIndicator, bigint | number | string>>;
+    const row = rows[0];
+    if (!row) {
+      throw new Error('Statistics query returned no result');
+    }
+
+    const dateDerniereActualisation = new Date();
+    const toStatsResult = (indicator: StatsIndicator): StatsResult => {
+      const count = Number(row[indicator]);
+      const masked = count > 0 && count < minFamilies;
+      return {
+        value: masked ? 0 : count,
+        masked,
+        periodeCalcul: '30 derniers jours',
+        dateDerniereActualisation,
+      };
+    };
+
+    return {
+      total_families: toStatsResult('total_families'),
+      total_enfants: toStatsResult('total_enfants'),
+      total_appareils: toStatsResult('total_appareils'),
+      familles_actives_30j: toStatsResult('familles_actives_30j'),
+      autorisations_retirees: toStatsResult('autorisations_retirees'),
     };
   }
 

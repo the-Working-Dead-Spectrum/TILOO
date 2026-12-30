@@ -21,14 +21,14 @@ const iconColor = computed(() => color.value === 'success' ? 'text-on-success' :
 const iconName = computed(() => color.value === 'success' ? 'check_circle' : 'error');
 const badgeClass = computed(() => {
   const c = color.value;
-  if (c === 'success') return 'px-gutter-md py-gutter-xs rounded-full text-xs font-label bg-success text-on-success';
-  if (c === 'warning') return 'px-gutter-md py-gutter-xs rounded-full text-xs font-label bg-warning text-on-warning';
-  return 'px-gutter-md py-gutter-xs rounded-full text-xs font-label bg-error text-on-error';
+  if (c === 'success') return 'px-gutter-md py-gutter-xs rounded-md text-xs font-label bg-success text-on-success';
+  if (c === 'warning') return 'px-gutter-md py-gutter-xs rounded-md text-xs font-label bg-warning text-on-warning';
+  return 'px-gutter-md py-gutter-xs rounded-md text-xs font-label bg-error text-on-error';
 });
 </script>
 
 <template>
-  <article class="rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-lg shadow-sm flex items-center justify-between">
+  <article class="rounded-lg border border-border bg-surface p-gutter-lg shadow-sm flex items-center justify-between">
     <div class="flex items-center gap-gutter-md">
       <div :class="dotClass">
         <span class="material-symbols-outlined text-[14px]" :class="iconColor" aria-hidden="true">
@@ -36,8 +36,8 @@ const badgeClass = computed(() => {
         </span>
       </div>
       <div>
-        <p class="font-label text-label-sm text-on-surface">{{ health.service }}</p>
-        <p class="font-body text-body-md text-on-surface-variant">
+        <p class="font-label text-label-sm text-ink">{{ health.service }}</p>
+        <p class="font-body text-body-md text-muted-text">
           {{ label }} · {{ health.responseTimeMs }} ms
         </p>
       </div>

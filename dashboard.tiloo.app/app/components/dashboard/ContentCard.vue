@@ -5,7 +5,7 @@ const props = defineProps<{
   content: EducationContentDto;
 }>();
 
-const emit = defineEmits(['publish', 'withdraw']);
+const emit = defineEmits(['publish', 'withdraw', 'preview', 'withdraw-urgent']);
 
 const statusColor = computed(() => {
   switch (props.content.status) {
@@ -52,6 +52,20 @@ const statusColor = computed(() => {
         class="px-gutter-md py-gutter-sm rounded-lg border border-error text-error font-label text-label-sm hover:bg-error-container transition-colors"
       >
         Retirer
+      </button>
+      <button
+        @click="$emit('preview', props.content.id)"
+        class="px-gutter-md py-gutter-sm rounded-lg border border-outline-variant text-label-sm font-label text-on-surface-variant hover:bg-surface-container-low transition-colors"
+        :aria-label="`Aperçu ${content.title}`"
+      >
+        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span>
+      </button>
+      <button
+        @click="$emit('withdraw-urgent', props.content.id)"
+        class="px-gutter-md py-gutter-sm rounded-lg border border-warning text-warning font-label text-label-sm hover:bg-warning-container transition-colors"
+        :aria-label="`Retrait urgent ${content.title}`"
+      >
+        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">remove_circle_outline</span>
       </button>
     </div>
   </article>

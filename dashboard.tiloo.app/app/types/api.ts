@@ -156,4 +156,75 @@ export interface SupportTicketDto {
   title: string;
   status: string;
   createdAt: string;
+  familyId?: string;
+}
+
+export interface SupportTicketDetailDto extends SupportTicketDto {
+  description: string;
+  assigneeId?: string;
+  createdById?: string;
+  updatedAt: string;
+  resolvedAt?: string;
+  messages: SupportMessageDto[];
+}
+
+export interface SupportMessageDto {
+  id: string;
+  ticketId: string;
+  authorEmail: string;
+  authorRole: string;
+  content: string;
+  createdAt: string;
+  internal: boolean;
+}
+
+export interface CreateTicketMessageDto {
+  ticketId: string;
+  content: string;
+  internal?: boolean;
+}
+
+// --- Annonces de service ---
+
+export interface ServiceAnnouncementDto {
+  id: string;
+  title: string;
+  message: string;
+  publishedAt: Date;
+  expiresAt?: Date;
+  targetRoles?: string[];
+}
+
+// --- Audit filtres ---
+
+export interface AuditFilterDto {
+  auteur?: string;
+  action?: string;
+  cible?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+// --- Appareils ---
+
+export interface DeviceDetailDto {
+  id: string;
+  name: string;
+  version: string;
+  familyId?: string;
+  lastSyncAt?: string;
+  isActive: boolean;
+}
+
+// --- Sessions admin ---
+
+export interface AdminSessionDto {
+  id: string;
+  userId: string;
+  email: string;
+  ip?: string;
+  userAgent?: string;
+  createdAt: string;
+  lastActivityAt: string;
+  isCurrent: boolean;
 }

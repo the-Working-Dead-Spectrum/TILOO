@@ -211,6 +211,32 @@ describe('PrismaAdminRepository', () => {
     });
   });
 
+  describe('countAllStats', () => {
+    it('returns all dashboard counts from one query and masks small values', async () => {
+      mockPrismaService.$queryRaw.mockResolvedValue([{
+        total_families: 12n,
+        total_enfants: 3n,
+        total_appareils: 7n,
+        familles_actives_30j: 4n,
+        autorisations_retirees: 0n,
+      }]);
+
+      const result = await repository.countAllStats(10);
+
+      expect(mockPrismaService.$queryRaw).toHaveBeenCalledTimes(1);
+      const query = mockPrismaService.$queryRaw.mock.calls[0][0] as { sql: string };
+      expect(query.sql).toContain('FROM families');
+      expect(query.sql).toContain('FROM children');
+      expect(query.sql).toContain('FROM devices');
+      expect(result.total_families).toMatchObject({ value: 12, masked: false });
+      expect(result.total_enfants).toMatchObject({ value: 0, masked: true });
+      expect(result.familles_actives_30j).toMatchObject({ value: 0, masked: true });
+      expect(result.autorisations_retirees).toMatchObject({ value: 0, masked: false });
+      expect(result.total_families.dateDerniereActualisation)
+        .toBe(result.total_enfants.dateDerniereActualisation);
+    });
+  });
+
   describe('logAudit', () => {
     it('should insert an audit log', async () => {
       mockPrismaService.$executeRaw.mockResolvedValue(1);
