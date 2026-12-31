@@ -15,7 +15,7 @@ interface DeviceDao {
     @Query("SELECT * FROM devices WHERE device_token = :token LIMIT 1")
     suspend fun getDeviceByToken(token: String): DeviceEntity?
 
-    @Query("SELECT * FROM devices LIMIT 1")
+    @Query("SELECT * FROM devices WHERE is_active = 1 ORDER BY created_at DESC LIMIT 1")
     suspend fun getCurrentDevice(): DeviceEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

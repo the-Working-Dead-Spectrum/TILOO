@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tiloo_app/core/constants/app_constants.dart';
 import 'package:tiloo_app/core/theme/app_theme.dart';
+import 'package:tiloo_app/features/control/parental_gate.dart';
 import 'package:tiloo_app/features/device_association/presentation/screens/pairing_screen.dart';
 import 'package:tiloo_app/features/launcher/presentation/screens/launcher_home_page.dart';
 import 'package:tiloo_app/features/profiles/presentation/screens/child_profile_selection_page.dart';
@@ -39,6 +40,7 @@ class TilooApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme(),
       routerConfig: _router,
+      builder: (context, child) => ParentalGate(child: child!),
     );
   }
 }
