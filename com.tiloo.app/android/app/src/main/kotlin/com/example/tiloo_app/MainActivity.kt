@@ -47,6 +47,30 @@ class MainActivity : FlutterActivity() {
         profileRepository = ChildProfileRepositoryImpl(context)
         deviceRepository = DeviceRepositoryImpl(context, KeystoreHelper(context))
 
+        // === Canal contrôle parental ===
+        val control = DeviceControl(context, deviceRepository, profileRepository, baseUrl)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.tiloo.app/control"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "tick" -> CoroutineScope(Job() + Dispatchers.IO).launch {
+                    try {
+                        val status = control.tick()
+                        mainHandler.post { result.success(status) }
+                    } catch (e: Exception) {
+                        Log.e("TILOO_CONTROL", "Tick failed", e)
+                        mainHandler.post { result.error("CONTROL_ERROR", e.message, null) }
+                    }
+                }
+                "openUsageSettings" -> {
+                    startActivity(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         // === Canal launcher (applications) ===
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

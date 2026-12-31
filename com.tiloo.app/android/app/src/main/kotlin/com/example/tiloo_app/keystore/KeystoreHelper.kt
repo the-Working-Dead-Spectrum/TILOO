@@ -31,7 +31,6 @@ class KeystoreHelper(private val context: Context) {
         )
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-            .setRandomizedEncryptionRequired(false)
             .build()
 
         val generator = KeyGenerator.getInstance(
@@ -45,7 +44,7 @@ class KeystoreHelper(private val context: Context) {
         ensureKeyExists()
 
         val key = keyStore.getKey(ALIAS_DEVICE_TOKEN, null) as java.security.Key
-        val cipher = Cipher.getInstance(TRANSFORMATION, KEYSTORE_PROVIDER)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key)
         val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
         val iv = cipher.iv
@@ -74,7 +73,7 @@ class KeystoreHelper(private val context: Context) {
             val ciphertext = combined.copyOfRange(GCM_IV_SIZE, combined.size)
 
             val key = keyStore.getKey(ALIAS_DEVICE_TOKEN, null) as java.security.Key
-            val cipher = Cipher.getInstance(TRANSFORMATION, KEYSTORE_PROVIDER)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
             val spec = GCMParameterSpec(GCM_TAG_BITS, iv)
             cipher.init(Cipher.DECRYPT_MODE, key, spec)
             val decrypted = cipher.doFinal(ciphertext)
