@@ -210,20 +210,9 @@
           <span class="material-symbols-outlined text-[22px]" aria-hidden="true">bar_chart</span>
           <span>Rapports</span>
         </a>
-        <a
-          href="#plus"
-          :class="[
-            'flex flex-col items-center gap-gutter-xs text-label-sm font-label transition-colors',
-            currentRoute.startsWith('/appareils') ||
-              currentRoute.startsWith('/notifications') ||
-              currentRoute.startsWith('/compte')
-              ? 'text-primary'
-              : 'text-on-surface-variant'
-          ]"
-        >
-          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">more_horiz</span>
-          <span>Plus</span>
-        </a>
+        <a href="/appareils" class="flex flex-col items-center gap-gutter-xs text-label-sm font-label" :class="currentRoute === '/appareils' ? 'text-primary' : 'text-on-surface-variant'"><span class="material-symbols-outlined text-[22px]" aria-hidden="true">devices</span><span>Appareils</span></a>
+        <a href="/notifications" class="flex flex-col items-center gap-gutter-xs text-label-sm font-label" :class="currentRoute === '/notifications' ? 'text-primary' : 'text-on-surface-variant'"><span class="material-symbols-outlined text-[22px]" aria-hidden="true">notifications</span><span>Alertes</span></a>
+        <a href="/compte" class="flex flex-col items-center gap-gutter-xs text-label-sm font-label" :class="currentRoute === '/compte' ? 'text-primary' : 'text-on-surface-variant'"><span class="material-symbols-outlined text-[22px]" aria-hidden="true">settings</span><span>Compte</span></a>
       </div>
     </nav>
 

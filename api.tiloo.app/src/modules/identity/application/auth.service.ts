@@ -18,6 +18,7 @@ import {
   AccountTypeMismatchException,
   AdminAccountNotProvisionedException,
 } from '../domain/exceptions.js';
+import { SupabaseOtpService } from '../infrastructure/supabase-otp.service.js';
 import { SyncUserDto, SyncFirebaseOutput } from './dto/sync-user.dto.js';
 
 export interface SyncFirebaseInput {
@@ -52,6 +53,7 @@ export class AuthService {
     @Inject('AuthProviderRepository') private readonly authProviderRepository: AuthProviderRepository,
     @Inject('SessionRepository') private readonly sessionRepository: SessionRepository,
     @Inject('DevicePushTokenRepository') private readonly pushTokenRepository: DevicePushTokenRepository,
+    private readonly supabaseOtpService: SupabaseOtpService,
   ) {}
 
   async syncFirebase(input: SyncFirebaseInput): Promise<SyncFirebaseOutput> {
@@ -138,6 +140,29 @@ export class AuthService {
   async activateParent(firebaseUid: string, email: string): Promise<SyncFirebaseOutput> {
     const user = await this.userRepository.findByFirebaseUid(firebaseUid);
     if (!user || user.email !== email) {
+      throw new UserNotFoundException();
+    }
+    if (user.accountType !== 'parent') {
+      throw new AccountTypeMismatchException();
+    }
+    if (user.status === 'deleted') throw new UserNotFoundException();
+    if (user.status === 'suspended') throw new InactiveAccountException();
+    if (user.status === 'active') {
+      return { user: this.mapToPublicProfile(user), isNewUser: false };
+    }
+    const activated = await this.userRepository.update({
+      where: { id: user.id },
+      data: { status: 'active', emailVerified: true },
+    });
+    return { user: this.mapToPublicProfile(activated), isNewUser: false };
+  }
+
+  async activateParentWithSupabaseToken(
+    accessToken: string,
+  ): Promise<SyncFirebaseOutput> {
+    const { email } = await this.supabaseOtpService.verifyAccessToken(accessToken);
+    const user = await this.userRepository.findByEmail(email);
+    if (!user) {
       throw new UserNotFoundException();
     }
     if (user.accountType !== 'parent') {

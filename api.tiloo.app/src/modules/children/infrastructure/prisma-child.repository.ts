@@ -32,6 +32,7 @@ export class PrismaChildRepository implements ChildRepository {
         avatar: data.avatar ?? null,
         ageBand: data.ageBand,
         language: data.language,
+        dailyLimitMinutes: data.dailyLimitMinutes ?? 120,
       },
     });
     return this.mapToDomain(record);
@@ -47,6 +48,7 @@ export class PrismaChildRepository implements ChildRepository {
         avatar: args.data.avatar ?? undefined,
         ageBand: args.data.ageBand ?? undefined,
         language: args.data.language ?? undefined,
+        dailyLimitMinutes: args.data.dailyLimitMinutes ?? undefined,
         isActive: args.data.isActive ?? undefined,
       },
     });
@@ -68,6 +70,7 @@ export class PrismaChildRepository implements ChildRepository {
       ageBand: record.ageBand,
       language: record.language,
       profileCode: record.profileCode ?? undefined,
+      dailyLimitMinutes: record.dailyLimitMinutes,
       isActive: record.isActive,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,

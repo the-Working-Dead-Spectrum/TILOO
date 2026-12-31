@@ -109,10 +109,10 @@ export const authApi = {
       body: JSON.stringify({ token }),
     }),
 
-  activateParent: () =>
+  activateParent: (supabaseAccessToken: string) =>
     apiRequest<SyncFirebaseOutput>('/auth/parent/activate', {
       method: 'POST',
-      body: '{}',
+      body: JSON.stringify({ supabaseAccessToken }),
     }),
 
   // Déconnexion (révoquer les sessions)

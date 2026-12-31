@@ -49,6 +49,7 @@ export class ChildrenController {
       avatar: dto.avatar,
       ageBand: dto.ageBand,
       language: dto.language ?? 'fr',
+      dailyLimitMinutes: dto.dailyLimitMinutes,
     });
     return this.toDto(child);
   }
@@ -74,6 +75,7 @@ export class ChildrenController {
       avatar: dto.avatar,
       ageBand: dto.ageBand,
       language: dto.language,
+      dailyLimitMinutes: dto.dailyLimitMinutes,
       isActive: dto.isActive,
     }, req.user!.familyId);
     return this.toDto(child);
@@ -94,6 +96,7 @@ export class ChildrenController {
       ageBand: child.ageBand,
       language: child.language,
       profileCode: child.profileCode,
+      dailyLimitMinutes: child.dailyLimitMinutes,
       isActive: child.isActive,
       createdAt: child.createdAt,
       updatedAt: child.updatedAt,

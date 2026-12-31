@@ -49,6 +49,14 @@ export class SupabaseOtpService {
     }
   }
 
+  async verifyAccessToken(accessToken: string): Promise<{ email: string }> {
+    const { data, error } = await this.client.auth.getUser(accessToken);
+    if (error || !data.user?.email) {
+      throw this.otpException('OTP_INVALID', 'Jeton Supabase invalide ou expiré.');
+    }
+    return { email: data.user.email };
+  }
+
   private otpException(code: string, detail: string): Rfc9457Exception {
     return new Rfc9457Exception({
       type: 'https://api.tiloo.app/errors/otp',

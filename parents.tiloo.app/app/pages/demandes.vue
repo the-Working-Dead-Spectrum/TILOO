@@ -1,10 +1,6 @@
 <template>
-  <default-layout
-    page-title="Demandes"
-    page-subtitle="Requêtes des enfants"
-    page-icon="assignment"
-    page-description="Traitez les demandes de temps, d&#39;applications et de sites envoyées par vos enfants."
-  >
+  <div class="page">
+    <div class="page-head"><h1>Demandes</h1><p>Traitez les demandes de temps, d&#39;applications et de sites envoyées par vos enfants.</p></div>
     <!-- Bandeau si demandes en attente -->
     <div v-if="pendingCount > 0" class="mb-gutter-lg p-gutter-md rounded-lg bg-warning-container text-on-warning flex items-center gap-gutter-md border border-outline-variant/60">
       <span class="material-symbols-outlined text-[24px]" aria-hidden="true">assignment</span>
@@ -96,7 +92,7 @@
         Aucun enfant n&#39;a envoyé de demande pour le moment.
       </p>
     </div>
-  </default-layout>
+  </div>
 </template>
 
 <script setup lang="ts">
