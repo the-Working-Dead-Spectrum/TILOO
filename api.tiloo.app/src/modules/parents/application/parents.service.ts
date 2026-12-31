@@ -59,7 +59,11 @@ export class ParentsService {
         orderBy: { createdAt: 'desc' },
         take: 50,
       }),
-      this.prisma.device.findMany({ where: { familyId }, orderBy: { createdAt: 'asc' } }),
+      this.prisma.device.findMany({
+        where: { familyId },
+        include: { profiles: { select: { childId: true } } },
+        orderBy: { createdAt: 'asc' },
+      }),
       this.prisma.notification.findMany({
         where: {
           OR: [
@@ -102,6 +106,7 @@ export class ParentsService {
     const deviceDtos = devices.map((device) => ({
       id: device.id,
       name: device.name,
+      childIds: device.profiles.map((profile) => profile.childId),
       isActive: device.isActive,
       lastSyncAt: device.lastSyncAt,
       online:

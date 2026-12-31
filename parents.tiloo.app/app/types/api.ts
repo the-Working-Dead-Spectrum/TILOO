@@ -81,7 +81,7 @@ export interface ChildRequestDto {
 export interface DashboardDto {
   children: (ChildDto & { todayUsedMinutes: number; pendingRequests: number })[];
   requests: ChildRequestDto[];
-  devices: { id: string; name: string; isActive: boolean; lastSyncAt?: string; online: boolean }[];
+  devices: { id: string; name: string; isActive: boolean; lastSyncAt?: string; online: boolean; childIds: string[] }[];
   notifications: NotificationDto[];
   week: { date: string; minutes: number }[];
   kpis: {

@@ -72,6 +72,9 @@ export const parentApi = {
   requests: () => apiRequest<ChildRequestDto[]>('/requests'),
   decide: (id: string, decision: 'APPROVED' | 'DENIED') => send('PATCH', `/requests/${id}/decision`, { decision }),
 
+  createPairingCode: () => send<{ code: string; expiresAt: string }>('POST', '/devices/pairing-codes'),
+  linkDeviceChild: (deviceId: string, childId: string) => send('PUT', `/devices/${deviceId}/children/${childId}`),
+  unlinkDeviceChild: (deviceId: string, childId: string) => send('DELETE', `/devices/${deviceId}/children/${childId}`),
   removeDevice: (id: string) => send('DELETE', `/devices/${id}`),
   command: (deviceId: string, type: 'LOCK' | 'UNLOCK') =>
     send('POST', '/commands', { deviceId, type, expiresAt: new Date(Date.now() + 86_400_000).toISOString() }),

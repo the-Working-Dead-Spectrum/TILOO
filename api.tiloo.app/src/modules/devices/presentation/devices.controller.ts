@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Delete,
   Body,
   Param,
@@ -10,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { DeviceService } from '../application/device.service.js';
+import { DevicePairingService } from '../application/device-pairing.service.js';
 import { DeviceDto, CreateDeviceDto } from './dtos/device.dto.js';
 import { ValidationPipe } from '../../../shared/presentation/pipes/validation.pipe.js';
 import { FirebaseAuthGuard } from '../../identity/infrastructure/firebase-auth.guard.js';
@@ -21,7 +23,36 @@ import type { AuthenticatedRequest } from '../../../shared/presentation/interfac
 @UseGuards(FirebaseAuthGuard, FamilyGuard)
 @ApiBearerAuth()
 export class DevicesController {
-  constructor(private readonly deviceService: DeviceService) {}
+  constructor(
+    private readonly deviceService: DeviceService,
+    private readonly pairingService: DevicePairingService,
+  ) {}
+
+  @Post('pairing-codes')
+  @ApiOperation({ summary: 'Create a 6-character pairing code for the family' })
+  async createPairingCode(@Request() req: AuthenticatedRequest) {
+    return this.pairingService.createCode(req.user!.familyId);
+  }
+
+  @Put(':deviceId/children/:childId')
+  @ApiOperation({ summary: 'Link a device to a child of the family' })
+  async linkChild(
+    @Param('deviceId') deviceId: string,
+    @Param('childId') childId: string,
+    @Request() req: AuthenticatedRequest,
+  ): Promise<void> {
+    await this.pairingService.linkChild(deviceId, childId, req.user!.familyId);
+  }
+
+  @Delete(':deviceId/children/:childId')
+  @ApiOperation({ summary: 'Unlink a device from a child' })
+  async unlinkChild(
+    @Param('deviceId') deviceId: string,
+    @Param('childId') childId: string,
+    @Request() req: AuthenticatedRequest,
+  ): Promise<void> {
+    await this.pairingService.unlinkChild(deviceId, childId, req.user!.familyId);
+  }
 
   @Get()
   @ApiOperation({ summary: 'List family devices' })
@@ -58,6 +89,8 @@ export class DevicesController {
   @ApiOperation({ summary: 'Unregister device' })
   @ApiResponse({ status: 200, description: 'Device unregistered' })
   async remove(@Param('deviceId') deviceId: string, @Request() req: AuthenticatedRequest): Promise<void> {
+    // DeviceProfile has no cascade: unlink first, otherwise the delete fails.
+    await this.pairingService.unlinkAll(deviceId, req.user!.familyId);
     await this.deviceService.remove(deviceId, req.user!.familyId);
   }
 
