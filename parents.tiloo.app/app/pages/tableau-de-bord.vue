@@ -54,7 +54,7 @@
       </div>
 
       <div class="card">
-        <div class="title"><h2>Appareils</h2><NuxtLink to="/appareils">Voir</NuxtLink></div>
+        <div class="title"><h2>Appareils</h2><NuxtLink to="/appareils">Associer ou gérer</NuxtLink></div>
         <p v-if="!data.devices.length">Aucun appareil associé.</p>
         <div v-for="d in data.devices" :key="d.id" class="row">
           <span><b>{{ d.name }}</b><small>Dernière synchronisation : {{ formatDateTime(d.lastSyncAt) }}</small></span>
