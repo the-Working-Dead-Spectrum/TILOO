@@ -50,7 +50,9 @@ export class FirebaseAuthGuard extends FirebaseTokenGuard {
     }
 
     const url = request.url ?? '';
-    const isAdminRoute = url.startsWith('/api/v1/admin');
+    const isAdminRoute =
+      url.startsWith('/api/v1/admin') ||
+      (url.startsWith('/api/v1/education/contents') && request.method !== 'GET');
     const isProfileRoute = url.startsWith('/api/v1/auth/profile');
     if (!isProfileRoute && isAdminRoute && dbUser.accountType !== 'admin') {
       throw new Rfc9457Exception({

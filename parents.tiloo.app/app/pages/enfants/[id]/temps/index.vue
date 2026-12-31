@@ -1,143 +1,67 @@
 <template>
-  <section class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
-    <!-- Limite quotidienne -->
-    <article class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-gutter-md">
-          <div class="w-10 h-10 rounded-full bg-aqua-sky text-primary flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">schedule</span>
-          </div>
-          <div class="flex flex-col">
-            <h3 class="font-headline text-headline-sm text-on-surface">Limite quotidienne</h3>
-            <span class="font-body text-body-sm text-on-surface-variant">Temps maximal autorisé par jour</span>
-          </div>
-        </div>
-        <button
-          type="button"
-          class="text-label-sm font-label text-primary hover:text-primary-container transition-colors"
-        >
-          Modifier
-        </button>
-      </div>
+  <div class="cards">
+    <DataState :pending="pending" :error="error" @retry="refresh" />
+    <template v-if="data">
+      <form class="stack" @submit.prevent="saveLimit">
+        <h2>Limite quotidienne</h2>
+        <label>Minutes par jour<input v-model.number="limit" type="number" min="1" max="1440" required /></label>
+        <button type="submit" class="btn solid" :disabled="busy">Enregistrer</button>
+      </form>
 
-      <div class="grid grid-cols-7 gap-gutter-sm">
-        <div v-for="day in days" :key="day" class="flex flex-col gap-gutter-xs items-center">
-          <span class="font-label text-label-xs text-on-surface-variant">{{ day }}</span>
-          <input
-            type="time"
-            class="w-full min-h-[40px] px-gutter-sm rounded-lg border border-outline-variant bg-surface-container-low text-on-surface font-mono text-mono-sm focus:outline-none focus:ring-0"
-          />
+      <div class="card">
+        <h2>Temps supplémentaire aujourd’hui</h2>
+        <div class="actions">
+          <button v-for="m in [15, 30, 60]" :key="m" type="button" class="btn" :disabled="busy" @click="grant(m)">+{{ m }} min</button>
+        </div>
+        <p v-if="!data.grants.length" class="muted">Aucun temps supplémentaire en cours.</p>
+        <div v-for="g in data.grants" :key="g.id" class="row">
+          <span>{{ g.minutes }} min, jusqu’au {{ formatDateTime(g.expiresAt) }}</span>
+          <button type="button" class="btn danger" :disabled="busy" @click="remove(g.id)">Retirer</button>
         </div>
       </div>
 
-      <div class="p-gutter-md rounded-lg bg-surface-container-low">
-        <div class="flex items-center justify-between gap-gutter-sm">
-          <span class="font-label text-label-sm text-on-surface-variant">Heure du coucher</span>
-          <span class="font-mono text-mono-md text-on-surface">20:00</span>
+      <div class="card">
+        <h2>Verrouillage d’urgence</h2>
+        <p class="muted">S’applique à tous les appareils de la famille, à leur prochaine synchronisation.</p>
+        <p v-if="!data.devices.length" class="muted">Aucun appareil associé.</p>
+        <div v-else class="actions">
+          <button type="button" class="btn danger" :disabled="busy" @click="lock('LOCK')">Verrouiller</button>
+          <button type="button" class="btn" :disabled="busy" @click="lock('UNLOCK')">Réactiver</button>
         </div>
-        <div class="flex items-center justify-between gap-gutter-sm mt-gutter-sm">
-          <span class="font-label text-label-sm text-on-surface-variant">Plages autorisées</span>
-          <span class="font-mono text-mono-md text-on-surface">08:00 - 20:00</span>
-        </div>
+        <p v-if="notice" role="status">{{ notice }}</p>
       </div>
-    </article>
-
-    <!-- Temps supplémentaire -->
-    <article class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-gutter-md">
-          <div class="w-10 h-10 rounded-full bg-secondary-container/40 text-secondary flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add_circle</span>
-          </div>
-          <div class="flex flex-col">
-            <h3 class="font-headline text-headline-sm text-on-surface">Temps supplémentaire</h3>
-            <span class="font-body text-body-sm text-on-surface-variant">Accordé pour la journée en cours</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="flex flex-col gap-gutter-md">
-        <div class="flex items-center justify-between">
-          <span class="font-label text-label-lg text-on-surface">Ajouter du temps</span>
-          <div class="flex gap-gutter-sm">
-            <button
-              v-for="minutes in [15, 30, 60]"
-              :key="minutes"
-              type="button"
-              class="px-gutter-md py-gutter-sm rounded-full border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-sm hover:bg-surface-container-low transition-colors"
-            >
-              +{{ minutes }} min
-            </button>
-          </div>
-        </div>
-
-        <div class="flex flex-col gap-gutter-xs">
-          <label for="custom-minutes" class="font-label text-label-sm text-on-surface">Valeur libre (minutes)</label>
-          <input
-            id="custom-minutes"
-            type="number"
-            min="1"
-            class="w-full min-h-[44px] px-gutter-lg rounded-full border border-outline-variant bg-surface-container-low text-on-surface font-mono text-mono-md text-center focus:outline-none focus:ring-0"
-          />
-        </div>
-
-        <button
-          type="button"
-          class="w-full min-h-[44px] px-gutter-lg rounded-full bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container transition-colors"
-        >
-          Accorder le temps
-        </button>
-      </div>
-
-      <div class="p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant/40">
-        <div class="flex items-center justify-between gap-gutter-sm">
-          <span class="font-label text-label-sm text-on-surface-variant">Temps déjà accordé aujourd&#39;hui</span>
-          <span class="font-mono text-mono-md text-on-surface">30 min</span>
-        </div>
-        <div class="flex items-center justify-between gap-gutter-sm mt-gutter-sm">
-          <span class="font-label text-label-sm text-on-surface-variant">Expire à</span>
-          <span class="font-mono text-mono-md text-on-surface">minuit</span>
-        </div>
-      </div>
-    </article>
-
-    <!-- Verrouillage / réactivation -->
-    <article class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-gutter-md">
-          <div class="w-10 h-10 rounded-full bg-tertiary-container/20 text-tertiary flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">lock</span>
-          </div>
-          <div class="flex flex-col">
-            <h3 class="font-headline text-headline-sm text-on-surface">Verrouillage d&#39;urgence</h3>
-            <span class="font-body text-body-sm text-on-surface-variant">Bloque immédiatement tous les appareils</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="flex flex-col gap-gutter-md">
-        <button
-          type="button"
-          class="w-full min-h-[44px] px-gutter-lg rounded-full bg-error-container text-on-error-container border border-error font-label text-label-lg hover:bg-error-container transition-colors"
-        >
-          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">lock</span>
-          <span>Verrouiller tous les appareils</span>
-        </button>
-        <button
-          type="button"
-          class="w-full min-h-[44px] px-gutter-lg rounded-full bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-lg hover:bg-surface-container-low transition-colors"
-        >
-          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">lock_open</span>
-          <span>Réactiver tous les appareils</span>
-        </button>
-      </div>
-
-      <div class="p-gutter-md rounded-lg bg-error-container/10 border border-error/20">
-        <span class="material-symbols-outlined text-[18px] text-error" aria-hidden="true">info</span>
-        <span class="font-body text-body-sm text-on-error-container ml-gutter-sm">
-          Le verrouillage prend effet dès la prochaine synchronisation de l&#39;appareil.
-        </span>
-      </div>
-    </article>
-  </section>
+    </template>
+  </div>
 </template>
+
+<script setup lang="ts">
+import { ref, watch } from 'vue';
+import { parentApi } from '~/utils/api';
+import { formatDateTime } from '~/utils/format';
+
+const childId = String(useRoute().params.id);
+const { data, pending, busy, error, refresh, run } = useResource(async () => {
+  const [child, grants, dashboard] = await Promise.all([
+    parentApi.child(childId), parentApi.grants(childId), parentApi.dashboard(),
+  ]);
+  const active = grants.filter((g) => !g.isUsed && new Date(g.expiresAt) > new Date());
+  return { child, grants: active, devices: dashboard.devices };
+});
+
+const limit = ref(60);
+const notice = ref('');
+watch(data, (value) => { if (value) limit.value = value.child.dailyLimitMinutes; });
+
+const saveLimit = () => run(() => parentApi.updateChild(childId, { dailyLimitMinutes: limit.value }));
+const remove = (id: string) => run(() => parentApi.deleteGrant(childId, id));
+const grant = (minutes: number) => run(() => {
+  const endOfDay = new Date();
+  endOfDay.setHours(23, 59, 59, 999);
+  return parentApi.createGrant(childId, minutes, endOfDay.toISOString());
+});
+const lock = (type: 'LOCK' | 'UNLOCK') => run(async () => {
+  notice.value = '';
+  await Promise.all((data.value?.devices ?? []).map((d) => parentApi.command(d.id, type)));
+  notice.value = 'Commande envoyée.';
+});
+</script>

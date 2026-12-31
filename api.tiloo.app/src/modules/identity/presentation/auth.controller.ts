@@ -26,8 +26,6 @@ import {
 } from '../application/dto/sync-user.dto.js';
 import { Rfc9457Exception } from '../../../shared/presentation/exceptions/rfc9457.exception.js';
 import { LinkProviderDto, RegisterPushTokenDto } from './dtos/auth.dto.js';
-import { VerifyParentOtpDto } from './dtos/auth.dto.js';
-import { SupabaseOtpService } from '../infrastructure/supabase-otp.service.js';
 
 @ApiTags('auth')
 @Controller('api/v1/auth')
@@ -37,7 +35,6 @@ export class AuthController {
     private readonly firebaseAdmin: FirebaseAdminService,
     @Inject('UserAdminRoleRepository')
     private readonly userAdminRoleRepository: UserAdminRoleRepository,
-    private readonly supabaseOtpService: SupabaseOtpService,
   ) {}
 
   @Post('sync')
@@ -193,65 +190,6 @@ export class AuthController {
       email: token.email,
       emailVerified: token.emailVerified ?? false,
     });
-  }
-
-  @Post('parent/otp/send')
-  @UseGuards(FirebaseTokenGuard)
-  @ApiBearerAuth()
-  @HttpCode(HttpStatus.OK)
-  async sendParentOtp(@Request() req: AuthenticatedRequest): Promise<{ sent: boolean }> {
-    const email = req.user?.email;
-    if (!email) {
-      throw new Rfc9457Exception({
-        type: 'https://api.tiloo.app/errors/unauthorized',
-        title: 'Unauthorized',
-        status: 401,
-        detail: 'Utilisateur non authentifié.',
-        code: 'USER_NOT_AUTHENTICATED',
-      });
-    }
-    await this.supabaseOtpService.send(email);
-    return { sent: true };
-  }
-
-  @Post('parent/otp/verify')
-  @UseGuards(FirebaseTokenGuard)
-  @ApiBearerAuth()
-  @HttpCode(HttpStatus.OK)
-  async verifyParentOtp(
-    @Request() req: AuthenticatedRequest,
-    @Body(new ValidationPipe()) dto: VerifyParentOtpDto,
-  ): Promise<SyncFirebaseOutput> {
-    const token = req.user;
-    if (!token?.firebaseUid || !token.email) {
-      throw new Rfc9457Exception({
-        type: 'https://api.tiloo.app/errors/unauthorized',
-        title: 'Unauthorized',
-        status: 401,
-        detail: 'Utilisateur non authentifié.',
-        code: 'USER_NOT_AUTHENTICATED',
-      });
-    }
-    await this.supabaseOtpService.verify(token.email, dto.token);
-    return this.authService.activateParent(token.firebaseUid, token.email);
-  }
-
-  @Post('parent/activate')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Active un compte parent après confirmation par lien magique (sans code OTP)' })
-  async activateParentMagicLink(
-    @Body() body: { supabaseAccessToken: string },
-  ): Promise<SyncFirebaseOutput> {
-    if (!body?.supabaseAccessToken) {
-      throw new Rfc9457Exception({
-        type: 'https://api.tiloo.app/errors/bad-request',
-        title: 'Bad Request',
-        status: 400,
-        detail: "Jeton Supabase manquant.",
-        code: 'SUPABASE_TOKEN_MISSING',
-      });
-    }
-    return this.authService.activateParentWithSupabaseToken(body.supabaseAccessToken);
   }
 
   @Get('profile')

@@ -5,82 +5,89 @@
         <h1>Tableau de bord</h1>
         <p>Ce qu’il faut traiter et où en est chaque enfant.</p>
       </div>
-      <a href="/enfants/creer" class="btn solid">Ajouter un enfant</a>
+      <NuxtLink to="/enfants/creer" class="btn solid">Ajouter un enfant</NuxtLink>
     </div>
 
+    <DataState :pending="pending" :error="error" @retry="refresh" />
+
+    <template v-if="data">
     <div class="kpis">
-      <a v-for="k in kpis" :key="k.label" :href="k.to" class="card kpi">
+      <NuxtLink v-for="k in kpis" :key="k.label" :to="k.to" class="card kpi">
         <span class="ico" :class="k.tone"><span class="material-symbols-outlined" aria-hidden="true">{{ k.icon }}</span></span>
         <span><small>{{ k.label }}</small><strong>{{ k.value }}</strong><em :class="k.tone">{{ k.note }}</em></span>
-      </a>
+      </NuxtLink>
     </div>
 
     <div class="grid">
       <div class="card">
-        <div class="title"><h2>Temps d’écran sur 7 jours</h2><a href="/rapports">Voir les rapports</a></div>
+        <div class="title"><h2>Temps d’écran sur 7 jours</h2><NuxtLink to="/rapports">Voir les rapports</NuxtLink></div>
         <div class="chart">
           <div v-for="d in week" :key="d.day" class="col">
-            <b>{{ d.value.toLocaleString('fr-FR') }} h</b>
-            <div class="track"><i :style="{ height: (d.value / 3) * 100 + '%' }"></i></div>
+            <b>{{ formatMinutes(d.value) }}</b>
+            <div class="track"><i :style="{ height: (d.value / weekMax) * 100 + '%' }"></i></div>
             <small>{{ d.day }}</small>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <div class="title"><h2>À traiter</h2><a href="/demandes">Toutes les demandes</a></div>
-        <div v-for="r in requests" :key="r.text" class="row">
-          <span><b>{{ r.child }}</b><small>{{ r.text }}</small></span>
-          <a href="/demandes" class="btn">Examiner</a>
+        <div class="title"><h2>À traiter</h2><NuxtLink to="/demandes">Toutes les demandes</NuxtLink></div>
+        <p v-if="!data.requests.length">Aucune demande en attente.</p>
+        <div v-for="r in data.requests.slice(0, 5)" :key="r.id" class="row">
+          <span><b>{{ r.childName }}</b><small>{{ describeRequest(r) }}</small></span>
+          <NuxtLink to="/demandes" class="btn">Examiner</NuxtLink>
         </div>
       </div>
 
       <div class="card">
-        <div class="title"><h2>Enfants</h2><a href="/enfants">Gérer</a></div>
-        <div v-for="c in children" :key="c.id" class="child">
+        <div class="title"><h2>Enfants</h2><NuxtLink to="/enfants">Gérer</NuxtLink></div>
+        <p v-if="!data.children.length">Aucun profil enfant pour le moment.</p>
+        <div v-for="c in data.children" :key="c.id" class="child">
           <div class="row">
-            <span><b>{{ c.name }}</b><small>{{ c.age }} ans, {{ c.used }} min sur {{ c.limit }}</small></span>
-            <a :href="`/enfants/${c.id}/temps`" class="btn">Gérer le temps</a>
+            <span><b>{{ c.pseudonym }}</b><small>{{ c.ageBand }} ans, {{ formatMinutes(c.todayUsedMinutes) }} sur {{ formatMinutes(c.dailyLimitMinutes) }}</small></span>
+            <NuxtLink :to="`/enfants/${c.id}/temps`" class="btn">Gérer le temps</NuxtLink>
           </div>
-          <div class="bar" role="progressbar" :aria-label="`Temps utilisé par ${c.name}`" :aria-valuenow="c.used" aria-valuemin="0" :aria-valuemax="c.limit">
-            <i :style="{ width: (c.used / c.limit) * 100 + '%' }"></i>
+          <div class="bar" role="progressbar" :aria-label="`Temps utilisé par ${c.pseudonym}`" :aria-valuenow="c.todayUsedMinutes" aria-valuemin="0" :aria-valuemax="c.dailyLimitMinutes">
+            <i :style="{ width: Math.min(100, (c.todayUsedMinutes / c.dailyLimitMinutes) * 100) + '%' }"></i>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <div class="title"><h2>Appareils</h2><a href="/appareils">Voir</a></div>
-        <div v-for="d in devices" :key="d.name" class="row">
-          <span><b>{{ d.name }}</b><small>{{ d.note }}</small></span>
+        <div class="title"><h2>Appareils</h2><NuxtLink to="/appareils">Voir</NuxtLink></div>
+        <p v-if="!data.devices.length">Aucun appareil associé.</p>
+        <div v-for="d in data.devices" :key="d.id" class="row">
+          <span><b>{{ d.name }}</b><small>Dernière synchronisation : {{ formatDateTime(d.lastSyncAt) }}</small></span>
           <span class="pill" :class="{ off: !d.online }">{{ d.online ? 'En ligne' : 'Hors ligne' }}</span>
         </div>
       </div>
     </div>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-// Données simulées, à remplacer par les appels API
-const children = [
-  { id: 'child-1', name: 'Léo', age: '6-9', used: 84, limit: 120 },
-  { id: 'child-2', name: 'Chloé', age: '3-5', used: 45, limit: 60 },
-];
-const requests = [
-  { child: 'Léo', text: '30 minutes de plus pour ses devoirs' },
-  { child: 'Chloé', text: 'Accès à une application éducative' },
-];
-const devices = [
-  { name: 'Tablette famille', note: 'Synchronisée il y a 15 min', online: true },
-  { name: 'Smartphone enfant', note: 'Hors ligne depuis plus de 48 h', online: false },
-];
-const week = [['Lun', 1.5], ['Mar', 2], ['Mer', 1], ['Jeu', 1.8], ['Ven', 2.5], ['Sam', 3], ['Dim', 0.5]]
-  .map(([day, value]) => ({ day: day as string, value: value as number }));
-const kpis = [
-  { label: 'Temps aujourd’hui', value: '2 h 09', note: 'Sur 3 h autorisées', icon: 'schedule', to: '/rapports', tone: '' },
-  { label: 'Demandes en attente', value: '2', note: 'Votre décision est attendue', icon: 'assignment', to: '/demandes', tone: 'warn' },
-  { label: 'Enfants actifs', value: '2', note: 'Profils à jour', icon: 'family_restroom', to: '/enfants', tone: '' },
-  { label: 'Appareils en ligne', value: '1 / 2', note: '1 appareil à vérifier', icon: 'devices', to: '/appareils', tone: 'bad' },
-];
+import { computed } from 'vue';
+import { parentApi } from '~/utils/api';
+import { describeRequest, formatDateTime, formatDay, formatMinutes } from '~/utils/format';
+
+const { data, pending, error, refresh } = useResource(parentApi.dashboard);
+
+const week = computed(() => (data.value?.week ?? []).map((d) => ({ day: formatDay(d.date), value: d.minutes })));
+const weekMax = computed(() => Math.max(60, ...week.value.map((d) => d.value)));
+
+const kpis = computed(() => {
+  if (!data.value) return [];
+  const { kpis: k, children } = data.value;
+  const allowed = children.filter((c) => c.isActive).reduce((sum, c) => sum + c.dailyLimitMinutes, 0);
+  const offline = k.totalDevices - k.onlineDevices;
+  return [
+    { label: 'Temps aujourd’hui', value: formatMinutes(k.todayUsedMinutes), note: `Sur ${formatMinutes(allowed)} autorisées`, icon: 'schedule', to: '/rapports', tone: '' },
+    { label: 'Demandes en attente', value: k.pendingRequests, note: k.pendingRequests ? 'Votre décision est attendue' : 'Rien à traiter', icon: 'assignment', to: '/demandes', tone: k.pendingRequests ? 'warn' : '' },
+    { label: 'Enfants actifs', value: k.activeChildren, note: `${children.length} profil(s)`, icon: 'family_restroom', to: '/enfants', tone: '' },
+    { label: 'Appareils en ligne', value: `${k.onlineDevices} / ${k.totalDevices}`, note: offline ? `${offline} à vérifier` : 'Tout est à jour', icon: 'devices', to: '/appareils', tone: offline ? 'bad' : '' },
+  ];
+});
 </script>
 
 <style scoped>

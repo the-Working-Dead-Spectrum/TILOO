@@ -380,3 +380,25 @@ body {
   .parent-app .page table td { display: table-cell; width: auto; }
   .parent-app .page table td { padding: 8px !important; }
 }
+
+/* Shared blocks of the data pages */
+.parent-app .card, .parent-app .page form.stack, .parent-app .cards form.stack { background: var(--parent-surface); border: 1px solid var(--parent-border); border-radius: 14px; box-shadow: var(--parent-shadow); padding: 20px; min-width: 0; }
+.parent-app .page > :is(.card, .alert, .actions, .period) { margin-bottom: 12px; }
+.parent-app .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; align-items: start; }
+.parent-app .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.parent-app .card .row { padding: 8px 0; }
+.parent-app .card.row { padding: 16px 20px; }
+.parent-app .row small { display: block; color: var(--parent-muted); }
+.parent-app .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.parent-app .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--parent-border); border-radius: 8px; background: #fff; font-size: .85rem; font-weight: 600; }
+.parent-app .btn.solid { background: var(--parent-brand); color: #fff; }
+.parent-app .btn.danger { color: #ba1a1a; }
+.parent-app .btn:disabled { opacity: .6; }
+.parent-app .pill { font-size: .75rem; font-weight: 600; padding: 4px 10px; border-radius: 99px; background: #e3f3ec; color: #1e7d5b; white-space: nowrap; }
+.parent-app .pill.off { background: #fdeaea; color: #ba1a1a; }
+.parent-app .muted { color: var(--parent-muted); font-size: .9rem; }
+.parent-app .alert { padding: 10px 14px; border-radius: 8px; background: #fdeaea; color: #ba1a1a; }
+.parent-app .stack { display: grid; gap: 12px; max-width: 480px; }
+.parent-app .stack label { display: grid; gap: 4px; font-size: .85rem; font-weight: 600; }
+.parent-app :is(.stack input, .stack select, .period select, .card select) { min-height: 40px; padding: 0 10px; border: 1px solid; border-radius: 8px; }
+.parent-app .period { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px; font-weight: 600; }

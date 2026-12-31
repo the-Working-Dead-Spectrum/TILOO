@@ -4,6 +4,7 @@ import { AuthService } from './auth.service.js';
 import {
   UserNotFoundException,
   InactiveAccountException,
+  EmailNotVerifiedException,
 } from '../domain/exceptions.js';
 import type { SyncUserDto } from './dto/sync-user.dto.js';
 
@@ -190,12 +191,39 @@ describe('AuthService.syncFirebase', () => {
       firebaseUid: 'fb-uid-1',
       email: 'new-parent@example.com',
       emailVerified: true,
-      status: 'pending',
+      status: 'active',
       accountType: 'parent',
     });
 
     const profile = result.user as unknown as SyncUserDto & { mfaSecret?: string; role?: string; firebaseUid?: string };
     expect(profile.mfaSecret).toBeUndefined();
     expect(profile.role).toBeUndefined();
+  });
+
+  it('should refuse to link an existing account by an unverified email', async () => {
+    mockUserRepository.findByFirebaseUid.mockResolvedValue(null);
+    mockUserRepository.findByEmail.mockResolvedValue(existingUser);
+
+    await expect(
+      service.syncFirebase({ firebaseUid: 'fb-other', email: 'parent@example.com', emailVerified: false }),
+    ).rejects.toThrow(EmailNotVerifiedException);
+    expect(mockUserRepository.linkFirebaseUid).not.toHaveBeenCalled();
+  });
+
+  it('should activate a pending account once the email is verified', async () => {
+    mockUserRepository.findByFirebaseUid.mockResolvedValue({ ...existingUser, status: 'pending' });
+    mockUserRepository.update.mockResolvedValue(existingUser);
+
+    const result = await service.syncFirebase({
+      firebaseUid: 'fb-uid-1',
+      email: 'parent@example.com',
+      emailVerified: true,
+    });
+
+    expect(result.user.status).toBe('active');
+    expect(mockUserRepository.update).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      data: { status: 'active', emailVerified: true },
+    });
   });
 });

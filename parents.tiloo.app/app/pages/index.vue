@@ -26,7 +26,7 @@
 
           <div class="line">
             <label for="password">Mot de passe</label>
-            <a href="/mot-de-passe-oublie">Mot de passe oublié ?</a>
+            <NuxtLink to="/mot-de-passe-oublie">Mot de passe oublié ?</NuxtLink>
           </div>
           <div class="pwd">
             <input id="password" v-model="loginForm.password" :type="passwordVisible ? 'text' : 'password'" autocomplete="current-password" :aria-invalid="!!errors.password" />
@@ -43,7 +43,7 @@
 
         <div v-if="authError" class="alert" role="alert">{{ authError }}</div>
         <button type="button" class="cta" :disabled="isLoading" @click="loginWithGoogle">Continuer avec Google</button>
-        <p class="muted center">Nouveau ici ? <a href="/inscription">Créez un compte</a></p>
+        <p class="muted center">Nouveau ici ? <NuxtLink to="/inscription">Créez un compte</NuxtLink></p>
       </div>
     </main>
   </div>
@@ -52,6 +52,7 @@
 <script setup lang="ts">
 import { useAuthStore } from '~/stores/auth';
 import { ref, computed } from 'vue';
+import { errorMessage } from '~/utils/errors';
 
 definePageMeta({ layout: false });
 
@@ -61,10 +62,10 @@ const features = [
   { icon: 'assignment', text: 'Répondez aux demandes des enfants' },
   { icon: 'devices', text: 'Suivez les appareils de la famille' },
 ];
-const loginForm = ref({ email: '', password: '', rememberMe: false });
+const loginForm = ref({ email: '', password: '', rememberMe: true });
 const passwordVisible = ref(false);
 const isLoading = computed(() => authStore.isLoading);
-const authError = ref<string | null>(null);
+const authError = ref<string | null>(authStore.error);
 const errors = ref({ email: null as string | null, password: null as string | null });
 
 function validateForm(): boolean {
@@ -72,7 +73,7 @@ function validateForm(): boolean {
   errors.value.email = !email ? 'L’e-mail est requis.'
     : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? 'Veuillez entrer une adresse e-mail valide.' : null;
   errors.value.password = !password ? 'Le mot de passe est requis.'
-    : password.length < 10 ? 'Le mot de passe doit contenir au moins 10 caractères.' : null;
+: null;
   return !errors.value.email && !errors.value.password;
 }
 
@@ -80,19 +81,15 @@ async function signIn(action: () => Promise<unknown>, fallback: string) {
   authError.value = null;
   try {
     await action();
-    await navigateTo('/tableau-de-bord');
-  } catch (err: any) {
-    if (err?.code === 'ACCOUNT_PENDING_VERIFICATION') {
-      await navigateTo('/verification-otp');
-      return;
-    }
-    authError.value = err?.message || fallback;
+    await navigateTo(authStore.isActive ? '/tableau-de-bord' : '/verification-email');
+  } catch (err) {
+    authError.value = errorMessage(err, fallback);
   }
 }
 
 function handleLogin() {
   if (!validateForm()) return;
-  return signIn(() => authStore.login(loginForm.value.email, loginForm.value.password), 'Une erreur est survenue lors de la connexion.');
+  return signIn(() => authStore.login(loginForm.value.email, loginForm.value.password, loginForm.value.rememberMe), 'Une erreur est survenue lors de la connexion.');
 }
 
 function loginWithGoogle() {

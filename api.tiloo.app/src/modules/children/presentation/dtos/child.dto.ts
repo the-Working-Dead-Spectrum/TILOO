@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, IsIn, IsInt, Min } from 'class-validator';
+import { IsBoolean, IsString, IsOptional, IsIn, IsInt, Min } from 'class-validator';
 
 export class ChildDto {
   @ApiProperty()
@@ -88,5 +88,6 @@ export class UpdateChildDto {
 
   @ApiPropertyOptional()
   @IsOptional()
+  @IsBoolean()
   isActive?: boolean;
 }

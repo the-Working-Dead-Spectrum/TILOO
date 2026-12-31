@@ -16,7 +16,6 @@ import { FirebaseTokenGuard } from './infrastructure/firebase-token.guard.js';
 import { Rfc9457ExceptionFilter } from '../../shared/presentation/exceptions/rfc9457.exception.filter.js';
 import { ValidationPipe } from '../../shared/presentation/pipes/validation.pipe.js';
 import { PrismaService } from '../../shared/infrastructure/database/prisma.service.js';
-import { SupabaseOtpService } from './infrastructure/supabase-otp.service.js';
 
 @Global()
 @Module({
@@ -35,7 +34,6 @@ import { SupabaseOtpService } from './infrastructure/supabase-otp.service.js';
     { provide: 'UserAdminRoleRepository', useClass: PrismaUserAdminRoleRepository },
     FirebaseAuthGuard,
     FirebaseTokenGuard,
-    SupabaseOtpService,
     Rfc9457ExceptionFilter,
     ValidationPipe,
   ],
@@ -51,7 +49,6 @@ import { SupabaseOtpService } from './infrastructure/supabase-otp.service.js';
     'UserAdminRoleRepository',
     FirebaseAuthGuard,
     FirebaseTokenGuard,
-    SupabaseOtpService,
   ],
 })
 export class IdentityModule {}

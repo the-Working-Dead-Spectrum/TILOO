@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsString, MinLength, IsIn, IsOptional, IsNotEmpty, Length } from 'class-validator';
+import { IsEmail, IsString, MinLength, IsIn, IsOptional, IsNotEmpty } from 'class-validator';
 
 export class RegisterDto {
   @ApiProperty({ example: 'parent@example.com' })
@@ -74,11 +74,4 @@ export class RegisterPushTokenDto {
   @IsString()
   @IsNotEmpty()
   deviceId: string;
-}
-
-export class VerifyParentOtpDto {
-  @ApiProperty({ example: '123456' })
-  @IsString()
-  @Length(6, 6)
-  token: string;
 }

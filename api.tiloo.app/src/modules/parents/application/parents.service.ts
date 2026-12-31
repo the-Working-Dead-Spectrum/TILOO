@@ -102,10 +102,12 @@ export class ParentsService {
     const deviceDtos = devices.map((device) => ({
       id: device.id,
       name: device.name,
-      deviceToken: device.deviceToken,
       isActive: device.isActive,
       lastSyncAt: device.lastSyncAt,
-      online: device.isActive && (!device.lastSyncAt || device.lastSyncAt.getTime() > now.getTime() - 24 * 60 * 60 * 1000),
+      online:
+        device.isActive &&
+        !!device.lastSyncAt &&
+        device.lastSyncAt.getTime() > now.getTime() - 24 * 60 * 60 * 1000,
       createdAt: device.createdAt,
       updatedAt: device.updatedAt,
     }));

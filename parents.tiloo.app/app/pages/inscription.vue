@@ -12,12 +12,12 @@
         </div>
       </div>
       <nav class="hidden md:flex items-center gap-gutter-md">
-        <a
-          href="/"
+        <NuxtLink
+          to="/"
           class="px-gutter-md py-gutter-sm rounded-full border border-outline-variant text-label-sm font-label text-on-surface hover:bg-surface-container-low transition-colors"
         >
           Déjà un compte ? Se connecter
-        </a>
+        </NuxtLink>
       </nav>
     </header>
 
@@ -186,9 +186,9 @@
         <div class="mt-gutter-lg text-center">
           <span class="font-body text-body-md text-on-surface-variant">
             Déjà un compte ?{' '}
-            <a href="/" class="font-label text-label-sm text-primary hover:text-primary-container transition-colors">
+            <NuxtLink to="/" class="font-label text-label-sm text-primary hover:text-primary-container transition-colors">
               Connectez-vous
-            </a>
+            </NuxtLink>
           </span>
         </div>
       </div>
@@ -212,6 +212,7 @@
 <script setup lang="ts">
 import { useAuthStore } from '~/stores/auth';
 import { ref, computed } from 'vue';
+import { errorMessage } from '~/utils/errors';
 
 const authStore = useAuthStore();
 
@@ -285,52 +286,27 @@ function validateForm(): boolean {
   return valid;
 }
 
-async function handleRegister() {
+async function submit(action: () => Promise<unknown>, fallback: string) {
   authError.value = null;
-
-  if (!validateForm()) {
-    return;
-  }
-
   try {
-    await authStore.register(registerForm.value.email, registerForm.value.password);
-    await navigateTo('/verification-otp');
-  } catch (err: any) {
-    if (err instanceof Error && 'code' in err && err.code === 'ACCOUNT_PENDING_VERIFICATION') {
-      await navigateTo('/verification-otp');
-      return;
-    }
-    if (err instanceof Error) {
-      authError.value = err.message || 'Une erreur est survenue lors de la création du compte.';
-    } else {
-      authError.value = 'Une erreur est survenue lors de la création du compte.';
-    }
+    await action();
+    await navigateTo(authStore.isActive ? '/tableau-de-bord' : '/verification-email');
+  } catch (err) {
+    authError.value = errorMessage(err, fallback);
   }
 }
 
-async function registerWithGoogle() {
-  authError.value = null;
-  isGoogleLoading.value = true;
+async function handleRegister() {
+  if (!validateForm()) return;
+  await submit(
+    () => authStore.register(registerForm.value.email, registerForm.value.password),
+    'Une erreur est survenue lors de la création du compte.',
+  );
+}
 
-  try {
-    await authStore.loginWithGoogle();
-    if (authStore.guardian && !authStore.guardian.isActive) {
-      await navigateTo('/verification-otp');
-    } else {
-      await navigateTo('/tableau-de-bord');
-    }
-  } catch (err: any) {
-    if (err instanceof Error && 'code' in err && err.code === 'ACCOUNT_PENDING_VERIFICATION') {
-      await navigateTo('/verification-otp');
-      return;
-    }
-    if (err instanceof Error) {
-      authError.value = err.message || 'Une erreur est survenue lors de l\'inscription avec Google.';
-    } else {
-      authError.value = 'Une erreur est survenue lors de l\'inscription avec Google.';
-    }
-  } finally {
-    isGoogleLoading.value = false;
-  }
+async function registerWithGoogle() {
+  isGoogleLoading.value = true;
+  await submit(() => authStore.loginWithGoogle(), 'Une erreur est survenue lors de l’inscription avec Google.');
+  isGoogleLoading.value = false;
 }
 </script>

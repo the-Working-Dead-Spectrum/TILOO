@@ -42,12 +42,6 @@ export const configuration = registerAs('app', () => ({
     enabled: process.env.SWAGGER_ENABLED ?? 'true',
     path: process.env.SWAGGER_PATH ?? 'docs',
   },
-  supabase: {
-    url: process.env.SUPABASE_URL ?? '',
-    anonKey: process.env.SUPABASE_ANON_KEY ?? '',
-    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
-    otpRedirectUrl: process.env.SUPABASE_OTP_REDIRECT_URL ?? 'http://localhost:3002/verification-otp',
-  },
   firebase: {
     projectId: process.env.FIREBASE_PROJECT_ID ?? '',
     clientEmail: process.env.FIREBASE_CLIENT_EMAIL ?? '',

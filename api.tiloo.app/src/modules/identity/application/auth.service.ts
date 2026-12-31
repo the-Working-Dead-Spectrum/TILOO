@@ -17,8 +17,8 @@ import {
   InactiveAccountException,
   AccountTypeMismatchException,
   AdminAccountNotProvisionedException,
+  EmailNotVerifiedException,
 } from '../domain/exceptions.js';
-import { SupabaseOtpService } from '../infrastructure/supabase-otp.service.js';
 import { SyncUserDto, SyncFirebaseOutput } from './dto/sync-user.dto.js';
 
 export interface SyncFirebaseInput {
@@ -53,7 +53,6 @@ export class AuthService {
     @Inject('AuthProviderRepository') private readonly authProviderRepository: AuthProviderRepository,
     @Inject('SessionRepository') private readonly sessionRepository: SessionRepository,
     @Inject('DevicePushTokenRepository') private readonly pushTokenRepository: DevicePushTokenRepository,
-    private readonly supabaseOtpService: SupabaseOtpService,
   ) {}
 
   async syncFirebase(input: SyncFirebaseInput): Promise<SyncFirebaseOutput> {
@@ -75,7 +74,8 @@ export class AuthService {
       // Account already linked to this Firebase UID: return its public profile.
       // No role is assigned or modified here: roles come from the database only,
       // and the client can never influence them.
-      return { user: this.mapToPublicProfile(user), isNewUser: false };
+      const current = await this.activateIfVerified(user, input.emailVerified);
+      return { user: this.mapToPublicProfile(current), isNewUser: false };
     }
 
     const existingByEmail = await this.userRepository.findByEmail(input.email);
@@ -90,11 +90,17 @@ export class AuthService {
         throw new AccountTypeMismatchException();
       }
 
+      // Linking by address is only safe once Firebase has proven its ownership.
+      if (!input.emailVerified) {
+        throw new EmailNotVerifiedException();
+      }
+
       const linkedUser = await this.userRepository.linkFirebaseUid(
         existingByEmail.id,
         input.firebaseUid,
       );
-      return { user: this.mapToPublicProfile(linkedUser), isNewUser: false };
+      const current = await this.activateIfVerified(linkedUser, true);
+      return { user: this.mapToPublicProfile(current), isNewUser: false };
     }
 
     // 3. No existing account: create one from the verified token.
@@ -102,7 +108,7 @@ export class AuthService {
       firebaseUid: input.firebaseUid,
       email: input.email,
       emailVerified: input.emailVerified,
-      status: 'pending',
+      status: input.emailVerified ? 'active' : 'pending',
       accountType: 'parent',
     });
 
@@ -130,6 +136,7 @@ export class AuthService {
     }
     if (existingByEmail.status === 'deleted') throw new UserNotFoundException();
     if (existingByEmail.status === 'suspended') throw new InactiveAccountException();
+    if (!input.emailVerified) throw new EmailNotVerifiedException();
     const linkedUser = await this.userRepository.linkFirebaseUid(
       existingByEmail.id,
       input.firebaseUid,
@@ -137,47 +144,14 @@ export class AuthService {
     return { user: this.mapToPublicProfile(linkedUser), isNewUser: false };
   }
 
-  async activateParent(firebaseUid: string, email: string): Promise<SyncFirebaseOutput> {
-    const user = await this.userRepository.findByFirebaseUid(firebaseUid);
-    if (!user || user.email !== email) {
-      throw new UserNotFoundException();
+  private async activateIfVerified(user: User, emailVerified?: boolean): Promise<User> {
+    if (user.status !== 'pending' || !emailVerified) {
+      return user;
     }
-    if (user.accountType !== 'parent') {
-      throw new AccountTypeMismatchException();
-    }
-    if (user.status === 'deleted') throw new UserNotFoundException();
-    if (user.status === 'suspended') throw new InactiveAccountException();
-    if (user.status === 'active') {
-      return { user: this.mapToPublicProfile(user), isNewUser: false };
-    }
-    const activated = await this.userRepository.update({
+    return this.userRepository.update({
       where: { id: user.id },
       data: { status: 'active', emailVerified: true },
     });
-    return { user: this.mapToPublicProfile(activated), isNewUser: false };
-  }
-
-  async activateParentWithSupabaseToken(
-    accessToken: string,
-  ): Promise<SyncFirebaseOutput> {
-    const { email } = await this.supabaseOtpService.verifyAccessToken(accessToken);
-    const user = await this.userRepository.findByEmail(email);
-    if (!user) {
-      throw new UserNotFoundException();
-    }
-    if (user.accountType !== 'parent') {
-      throw new AccountTypeMismatchException();
-    }
-    if (user.status === 'deleted') throw new UserNotFoundException();
-    if (user.status === 'suspended') throw new InactiveAccountException();
-    if (user.status === 'active') {
-      return { user: this.mapToPublicProfile(user), isNewUser: false };
-    }
-    const activated = await this.userRepository.update({
-      where: { id: user.id },
-      data: { status: 'active', emailVerified: true },
-    });
-    return { user: this.mapToPublicProfile(activated), isNewUser: false };
   }
 
   /**

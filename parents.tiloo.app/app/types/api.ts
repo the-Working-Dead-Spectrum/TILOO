@@ -61,9 +61,43 @@ export interface ChildDto {
   ageBand: string;
   language: string;
   profileCode?: string;
+  dailyLimitMinutes: number;
   isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date;
+}
+
+export interface ChildRequestDto {
+  id: string;
+  childId: string;
+  childName: string;
+  type: 'TIME' | 'APP' | 'SITE';
+  status: 'PENDING' | 'APPROVED' | 'DENIED' | 'CANCELLED';
+  minutes: number | null;
+  targetApp: string | null;
+  targetUrl: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface DashboardDto {
+  children: (ChildDto & { todayUsedMinutes: number; pendingRequests: number })[];
+  requests: ChildRequestDto[];
+  devices: { id: string; name: string; isActive: boolean; lastSyncAt?: string; online: boolean }[];
+  notifications: NotificationDto[];
+  week: { date: string; minutes: number }[];
+  kpis: {
+    todayUsedMinutes: number;
+    pendingRequests: number;
+    activeChildren: number;
+    onlineDevices: number;
+    totalDevices: number;
+  };
+}
+
+export interface ReportDto {
+  totalMinutes: number;
+  days: { date: string; minutes: number }[];
+  byApp: { appName: string; minutes: number }[];
+  requests: ChildRequestDto[];
 }
 
 export interface PolicyDto {
@@ -103,7 +137,7 @@ export interface TimeGrantDto {
   childId: string;
   grantedBy: string;
   minutes: number;
-  expiresAt: Date;
+  expiresAt: string;
   isUsed: boolean;
   createdAt: Date;
 }

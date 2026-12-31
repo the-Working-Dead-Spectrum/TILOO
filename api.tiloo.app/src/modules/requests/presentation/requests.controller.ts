@@ -49,7 +49,6 @@ export class RequestsController {
       req.user!.familyId,
       dto,
       idempotencyKey,
-      req.user!.sub,
     );
   }
 

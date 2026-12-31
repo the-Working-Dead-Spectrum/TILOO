@@ -12,12 +12,12 @@
         </div>
       </div>
       <nav class="hidden md:flex items-center gap-gutter-md">
-        <a
-          href="/"
+        <NuxtLink
+          to="/"
           class="px-gutter-md py-gutter-sm rounded-full border border-outline-variant text-label-sm font-label text-on-surface hover:bg-surface-container-low transition-colors"
         >
           Retour à la connexion
-        </a>
+        </NuxtLink>
       </nav>
     </header>
 
@@ -29,7 +29,7 @@
           <div class="text-center mb-gutter-xl">
             <h2 class="font-headline text-headline-md text-on-surface">Mot de passe oublié</h2>
             <p class="font-body text-body-md text-on-surface-variant mt-gutter-sm">
-              Entrez votre adresse e-mail. Vous recevrez un lien de réinitialisation valable 30 minutes.
+              Entrez votre adresse e-mail. Vous recevrez un lien de réinitialisation.
             </p>
           </div>
 
@@ -89,9 +89,9 @@
         <div class="mt-gutter-lg text-center">
           <span class="font-body text-body-md text-on-surface-variant">
             Vous vous souvenez de votre mot de passe ?{' '}
-            <a href="/" class="font-label text-label-sm text-primary hover:text-primary-container transition-colors">
+            <NuxtLink to="/" class="font-label text-label-sm text-primary hover:text-primary-container transition-colors">
               Connectez-vous
-            </a>
+            </NuxtLink>
           </span>
         </div>
       </div>
@@ -111,7 +111,7 @@
 <script setup lang="ts">
 definePageMeta({ layout: false });
 import { ref, computed } from 'vue';
-import { authApi, ApiError } from '~/utils/api';
+import { errorMessage } from '~/utils/errors';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { getFirebaseAuth } from '~/plugins/firebase.client';
 
@@ -153,16 +153,10 @@ async function handleReset() {
   isLoading.value = true;
 
   try {
-    // Appel API de réinitialisation de mot de passe
     await sendPasswordResetEmail(getFirebaseAuth(), resetForm.value.email);
     resetSent.value = true;
-  } catch (err: any) {
-    // Le lien est envoyé même si l'email n'existe pas (sécurité : pas de divulgation)
-    if (err instanceof ApiError) {
-      authError.value = err.detail || 'Une erreur est survenue.';
-    } else {
-      authError.value = 'Une erreur est survenue lors de l\'envoi du lien.';
-    }
+  } catch (err) {
+    authError.value = errorMessage(err, 'Une erreur est survenue lors de l’envoi du lien.');
   } finally {
     isLoading.value = false;
   }

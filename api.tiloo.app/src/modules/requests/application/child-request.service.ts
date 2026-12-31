@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../shared/infrastructure/database/prisma.service.js';
 import type { CreateChildRequestDto } from '../presentation/dto/child-request.dto.js';
 import type { DecideChildRequestDto } from '../presentation/dto/decide-child-request.dto.js';
@@ -39,9 +40,8 @@ export class ChildRequestService {
     familyId: string,
     dto: CreateChildRequestDto,
     idempotencyKey?: string,
-    userId?: string,
   ) {
-    const child = await this.assertChild(childId, familyId);
+    await this.assertChild(childId, familyId);
     const now = new Date();
     const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
     const type = (dto.type ?? 'TIME').toUpperCase();
@@ -69,60 +69,33 @@ export class ChildRequestService {
       }
     }
 
-    const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    const todayEnd = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
-    const usage = await this.prisma.usageSession.aggregate({
-      where: { childId, startAt: { gte: todayStart, lt: todayEnd } },
-      _sum: { duration: true },
-    });
-    const usedToday = usage._sum.duration ?? 0;
-
+    // A request waits for the parent unless a published rule already allows the target.
     let status: RequestStatus = 'PENDING';
     let decision: string | null = null;
     let decidedAt: Date | null = null;
-    let decidedBy: string | null = null;
+    const decidedBy: string | null = null;
 
-    const policy = await this.prisma.policy.findFirst({
-      where: { childId, familyId, status: 'PUBLISHED' },
-      orderBy: { version: 'desc' },
-      include: { appRules: true, siteRules: true },
-    });
-
-    let allowed = false;
-
-    if (type === 'TIME') {
-      const minutes = dto.minutes ?? 0;
-      const grant = await this.prisma.timeGrant.findFirst({
-        where: { childId, isUsed: false, expiresAt: { gt: now } },
-        orderBy: { expiresAt: 'asc' },
+    if (type !== 'TIME') {
+      const policy = await this.prisma.policy.findFirst({
+        where: { childId, familyId, status: 'PUBLISHED' },
+        orderBy: { version: 'desc' },
+        include: { appRules: true, siteRules: true },
       });
-
-      if (grant && grant.minutes >= minutes) {
-        allowed = true;
-        const remaining = grant.minutes - minutes;
-        await this.prisma.timeGrant.update({
-          where: { id: grant.id },
-          data: remaining > 0 ? { minutes: remaining } : { isUsed: true },
-        });
-      } else {
-        allowed = usedToday + minutes <= child.dailyLimitMinutes;
+      const allowed =
+        type === 'APP'
+          ? policy?.appRules.some(
+              (rule) =>
+                rule.state === 'ALLOWED' &&
+                (rule.appName === dto.targetApp || rule.packageName === dto.targetApp),
+            )
+          : policy?.siteRules.some(
+              (rule) => rule.state === 'ALLOWED' && rule.url === dto.targetUrl,
+            );
+      if (allowed) {
+        status = 'APPROVED';
+        decision = 'APPROVED';
+        decidedAt = now;
       }
-    } else {
-      const target = type === 'APP' ? dto.targetApp : dto.targetUrl;
-      const blocked = policy?.appRules.some(
-        (rule) =>
-          rule.state === 'BLOCKED' &&
-          (type === 'APP' && (rule.appName === target || rule.packageName === target)),
-      ) || policy?.siteRules.some((rule) => rule.state === 'BLOCKED' && rule.url === target);
-
-      allowed = !blocked;
-    }
-
-    if (allowed) {
-      status = 'APPROVED';
-      decision = 'APPROVED';
-      decidedAt = now;
-      decidedBy = userId ?? null;
     }
 
     const data = {
@@ -188,17 +161,88 @@ export class ChildRequestService {
     }
 
     const decision = dto.decision === 'APPROVED' ? 'APPROVED' : 'DENIED';
-    const record = await this.prisma.childRequest.update({
-      where: { id: request.id },
-      data: {
-        status: decision,
-        decision,
-        decidedAt: new Date(),
-        decidedBy: userId,
-      },
-      include: { child: { select: { pseudonym: true } } },
+    const record = await this.prisma.$transaction(async (tx) => {
+      // Conditional update so that two concurrent decisions cannot grant twice.
+      const claimed = await tx.childRequest.updateMany({
+        where: { id: request.id, status: 'PENDING' },
+        data: { status: decision, decision, decidedAt: new Date(), decidedBy: userId },
+      });
+      if (claimed.count === 0) {
+        throw new BadRequestException('Only pending requests can be decided');
+      }
+      if (decision === 'APPROVED') {
+        await this.applyApproval(tx, request, familyId, userId);
+      }
+      return tx.childRequest.findUniqueOrThrow({
+        where: { id: request.id },
+        include: { child: { select: { pseudonym: true } } },
+      });
     });
     return this.toDto(record);
+  }
+
+  /** Turns an approval into something the child's devices can apply. */
+  private async applyApproval(
+    tx: Prisma.TransactionClient,
+    request: { childId: string; type: string; minutes: number | null; targetApp: string | null; targetUrl: string | null },
+    familyId: string,
+    userId: string,
+  ) {
+    const { childId } = request;
+    let commandType = 'POLICY_UPDATE';
+
+    if (request.type === 'TIME') {
+      const endOfDay = new Date();
+      endOfDay.setUTCHours(23, 59, 59, 999);
+      await tx.timeGrant.create({
+        data: { childId, grantedBy: userId, minutes: request.minutes ?? 0, expiresAt: endOfDay },
+      });
+      commandType = 'GRANT_TIME';
+    } else {
+      const policy = await tx.policy.findFirst({
+        where: { childId, familyId, status: 'PUBLISHED' },
+        orderBy: { version: 'desc' },
+      });
+      if (!policy) {
+        throw new BadRequestException('Aucune règle publiée pour cet enfant : impossible d’appliquer la décision.');
+      }
+      if (request.type === 'APP' && request.targetApp) {
+        const target = request.targetApp;
+        const updated = await tx.appRule.updateMany({
+          where: { policyId: policy.id, OR: [{ appName: target }, { packageName: target }] },
+          data: { state: 'ALLOWED' },
+        });
+        if (updated.count === 0) {
+          await tx.appRule.create({
+            data: { policyId: policy.id, childId, appName: target, state: 'ALLOWED' },
+          });
+        }
+      } else if (request.type === 'SITE' && request.targetUrl) {
+        const updated = await tx.siteRule.updateMany({
+          where: { policyId: policy.id, url: request.targetUrl },
+          data: { state: 'ALLOWED' },
+        });
+        if (updated.count === 0) {
+          await tx.siteRule.create({
+            data: { policyId: policy.id, url: request.targetUrl, state: 'ALLOWED' },
+          });
+        }
+      }
+    }
+
+    const devices = await tx.device.findMany({
+      where: { familyId, profiles: { some: { childId } } },
+      select: { id: true },
+    });
+    for (const device of devices) {
+      await tx.command.create({
+        data: {
+          deviceId: device.id,
+          type: commandType,
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        },
+      });
+    }
   }
 
   async cancel(requestId: string, familyId: string, userId: string) {
