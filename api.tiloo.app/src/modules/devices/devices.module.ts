@@ -3,6 +3,7 @@ import { DeviceService } from './application/device.service.js';
 import { DevicesController } from './presentation/devices.controller.js';
 import { DevicePairingService } from './application/device-pairing.service.js';
 import { DevicePairingController } from './presentation/device-pairing.controller.js';
+import { DeviceProfilesController } from './presentation/device-profiles.controller.js';
 import { PrismaDeviceRepository } from './infrastructure/prisma-device.repository.js';
 import { PrismaService } from '../../shared/infrastructure/database/prisma.service.js';
 
@@ -13,7 +14,7 @@ import { PrismaService } from '../../shared/infrastructure/database/prisma.servi
     PrismaService,
     { provide: 'DeviceRepository', useClass: PrismaDeviceRepository },
   ],
-  controllers: [DevicesController, DevicePairingController],
+  controllers: [DevicesController, DevicePairingController, DeviceProfilesController],
   exports: [DeviceService],
 })
 export class DevicesModule {}

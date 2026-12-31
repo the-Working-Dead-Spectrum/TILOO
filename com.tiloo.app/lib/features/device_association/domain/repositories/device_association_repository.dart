@@ -18,4 +18,7 @@ abstract class DeviceAssociationRepository {
   Future<Either<Failure, List<Map<String, dynamic>>>> getLinkedProfiles(
     String deviceId,
   );
+  Future<Either<Failure, List<Map<String, dynamic>>>> syncProfiles(
+    String deviceId,
+  );
 }

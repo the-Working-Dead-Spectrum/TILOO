@@ -5,10 +5,17 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONArray
+import org.json.JSONObject
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
-import java.io.ByteArrayOutputStream
 import com.example.tiloo_app.database.ChildProfileRepositoryImpl
 import com.example.tiloo_app.database.ChildProfileEntity
 import com.example.tiloo_app.database.DeviceEntity
@@ -26,9 +33,12 @@ class MainActivity : FlutterActivity() {
     private val launcherChannelName = "com.tiloo.app/launcher"
     private val profileChannelName = "com.tiloo.app/profile"
     private val deviceChannelName = "com.tiloo.app/device"
+    private val baseUrl = "http://10.0.2.2:3000"
 
     private lateinit var profileRepository: ChildProfileRepositoryImpl
     private lateinit var deviceRepository: DeviceRepositoryImpl
+
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -85,9 +95,13 @@ class MainActivity : FlutterActivity() {
                     CoroutineScope(Job() + Dispatchers.IO).launch {
                         try {
                             val profiles = profileRepository.getAllProfiles()
-                            result.success(profiles.map { it.toMap() })
+                            mainHandler.post {
+                                result.success(profiles.map { it.toMap() })
+                            }
                         } catch (e: Exception) {
-                            result.error("PROFILE_ERROR", e.message, null)
+                            mainHandler.post {
+                                result.error("PROFILE_ERROR", e.message, null)
+                            }
                         }
                     }
                 }
@@ -100,9 +114,13 @@ class MainActivity : FlutterActivity() {
                         CoroutineScope(Job() + Dispatchers.IO).launch {
                             try {
                                 val profile = profileRepository.getProfileById(id)
-                                result.success(profile?.toMap())
+                                mainHandler.post {
+                                    result.success(profile?.toMap())
+                                }
                             } catch (e: Exception) {
-                                result.error("PROFILE_ERROR", e.message, null)
+                                mainHandler.post {
+                                    result.error("PROFILE_ERROR", e.message, null)
+                                }
                             }
                         }
                     }
@@ -112,9 +130,13 @@ class MainActivity : FlutterActivity() {
                     CoroutineScope(Job() + Dispatchers.IO).launch {
                         try {
                             val profile = profileRepository.getActiveProfile()
-                            result.success(profile?.toMap())
+                            mainHandler.post {
+                                result.success(profile?.toMap())
+                            }
                         } catch (e: Exception) {
-                            result.error("PROFILE_ERROR", e.message, null)
+                            mainHandler.post {
+                                result.error("PROFILE_ERROR", e.message, null)
+                            }
                         }
                     }
                 }
@@ -125,9 +147,13 @@ class MainActivity : FlutterActivity() {
                             val map = call.arguments as Map<*, *>
                             val profile = mapToEntity(map)
                             profileRepository.saveProfile(profile)
-                            result.success(null)
+                            mainHandler.post {
+                                result.success(null)
+                            }
                         } catch (e: Exception) {
-                            result.error("PROFILE_ERROR", e.message, null)
+                            mainHandler.post {
+                                result.error("PROFILE_ERROR", e.message, null)
+                            }
                         }
                     }
                 }
@@ -140,9 +166,13 @@ class MainActivity : FlutterActivity() {
                         CoroutineScope(Job() + Dispatchers.IO).launch {
                             try {
                                 profileRepository.deleteProfile(id)
-                                result.success(null)
+                                mainHandler.post {
+                                    result.success(null)
+                                }
                             } catch (e: Exception) {
-                                result.error("PROFILE_ERROR", e.message, null)
+                                mainHandler.post {
+                                    result.error("PROFILE_ERROR", e.message, null)
+                                }
                             }
                         }
                     }
@@ -156,9 +186,13 @@ class MainActivity : FlutterActivity() {
                         CoroutineScope(Job() + Dispatchers.IO).launch {
                             try {
                                 profileRepository.setActiveProfile(id)
-                                result.success(null)
+                                mainHandler.post {
+                                    result.success(null)
+                                }
                             } catch (e: Exception) {
-                                result.error("PROFILE_ERROR", e.message, null)
+                                mainHandler.post {
+                                    result.error("PROFILE_ERROR", e.message, null)
+                                }
                             }
                         }
                     }
@@ -168,9 +202,13 @@ class MainActivity : FlutterActivity() {
                     CoroutineScope(Job() + Dispatchers.IO).launch {
                         try {
                             val hasProfile = profileRepository.hasAnyProfile()
-                            result.success(hasProfile)
+                            mainHandler.post {
+                                result.success(hasProfile)
+                            }
                         } catch (e: Exception) {
-                            result.error("PROFILE_ERROR", e.message, null)
+                            mainHandler.post {
+                                result.error("PROFILE_ERROR", e.message, null)
+                            }
                         }
                     }
                 }
@@ -194,9 +232,13 @@ class MainActivity : FlutterActivity() {
                         CoroutineScope(Job() + Dispatchers.IO).launch {
                             try {
                                 val token = deviceRepository.validatePairingCode(code)
-                                result.success(token)
+                                mainHandler.post {
+                                    result.success(token)
+                                }
                             } catch (e: Exception) {
-                                result.error("PAIRING_ERROR", e.message, null)
+                                mainHandler.post {
+                                    result.error("PAIRING_ERROR", e.message, null)
+                                }
                             }
                         }
                     }
@@ -206,9 +248,13 @@ class MainActivity : FlutterActivity() {
                     CoroutineScope(Job() + Dispatchers.IO).launch {
                         try {
                             val token = deviceRepository.getStoredDeviceToken()
-                            result.success(token)
+                            mainHandler.post {
+                                result.success(token)
+                            }
                         } catch (e: Exception) {
-                            result.error("DEVICE_ERROR", e.message, null)
+                            mainHandler.post {
+                                result.error("DEVICE_ERROR", e.message, null)
+                            }
                         }
                     }
                 }
@@ -217,9 +263,13 @@ class MainActivity : FlutterActivity() {
                     CoroutineScope(Job() + Dispatchers.IO).launch {
                         try {
                             val has = deviceRepository.hasDeviceToken()
-                            result.success(has)
+                            mainHandler.post {
+                                result.success(has)
+                            }
                         } catch (e: Exception) {
-                            result.error("DEVICE_ERROR", e.message, null)
+                            mainHandler.post {
+                                result.error("DEVICE_ERROR", e.message, null)
+                            }
                         }
                     }
                 }
@@ -228,9 +278,13 @@ class MainActivity : FlutterActivity() {
                     CoroutineScope(Job() + Dispatchers.IO).launch {
                         try {
                             deviceRepository.clearDeviceAssociation()
-                            result.success(null)
+                            mainHandler.post {
+                                result.success(null)
+                            }
                         } catch (e: Exception) {
-                            result.error("DEVICE_ERROR", e.message, null)
+                            mainHandler.post {
+                                result.error("DEVICE_ERROR", e.message, null)
+                            }
                         }
                     }
                 }
@@ -239,9 +293,13 @@ class MainActivity : FlutterActivity() {
                     CoroutineScope(Job() + Dispatchers.IO).launch {
                         try {
                             val device = deviceRepository.getCurrentDevice()
-                            result.success(device?.toMap())
+                            mainHandler.post {
+                                result.success(device?.toMap())
+                            }
                         } catch (e: Exception) {
-                            result.error("DEVICE_ERROR", e.message, null)
+                            mainHandler.post {
+                                result.error("DEVICE_ERROR", e.message, null)
+                            }
                         }
                     }
                 }
@@ -256,9 +314,13 @@ class MainActivity : FlutterActivity() {
                         CoroutineScope(Job() + Dispatchers.IO).launch {
                             try {
                                 deviceRepository.linkProfileToDevice(deviceId, childId, isActive)
-                                result.success(null)
+                                mainHandler.post {
+                                    result.success(null)
+                                }
                             } catch (e: Exception) {
-                                result.error("DEVICE_ERROR", e.message, null)
+                                mainHandler.post {
+                                    result.error("DEVICE_ERROR", e.message, null)
+                                }
                             }
                         }
                     }
@@ -272,9 +334,88 @@ class MainActivity : FlutterActivity() {
                         CoroutineScope(Job() + Dispatchers.IO).launch {
                             try {
                                 val links = deviceRepository.getLinkedProfiles(deviceId)
-                                result.success(links.map { it.toMap() })
+                                mainHandler.post {
+                                    result.success(links.map { it.toMap() })
+                                }
                             } catch (e: Exception) {
-                                result.error("DEVICE_ERROR", e.message, null)
+                                mainHandler.post {
+                                    result.error("DEVICE_ERROR", e.message, null)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                "syncProfiles" -> {
+                    val deviceId = call.argument<String>("deviceId")
+                    if (deviceId.isNullOrBlank()) {
+                        result.error("INVALID_ARGS", "deviceId requis.", null)
+                    } else {
+                        CoroutineScope(Job() + Dispatchers.IO).launch {
+                            try {
+                                val token = deviceRepository.getStoredDeviceToken()
+                                if (token.isNullOrBlank()) {
+                                    mainHandler.post {
+                                        result.error("NO_DEVICE_TOKEN", "Aucun device token stocké.", null)
+                                    }
+                                    return@launch
+                                }
+
+                                val url = URL("$baseUrl/api/v1/devices/$deviceId/profiles")
+                                val connection = url.openConnection() as HttpURLConnection
+                                connection.requestMethod = "GET"
+                                connection.setRequestProperty("X-Device-Token", token)
+                                connection.connectTimeout = 15000
+                                connection.readTimeout = 15000
+
+                                val responseCode = connection.responseCode
+                                val body = connection.inputStream.bufferedReader().use { it.readText() }
+
+                                if (responseCode !in 200..299) {
+                                    Log.e(
+                                        "TILOO_SYNC",
+                                        "Sync profiles HTTP $responseCode: $body"
+                                    )
+                                    mainHandler.post {
+                                        result.error("SYNC_ERROR", "Échec sync profils (HTTP $responseCode)", null)
+                                    }
+                                    return@launch
+                                }
+
+                                val jsonArray = JSONArray(body)
+                                val profiles = mutableListOf<Map<String, Any?>>()
+                                for (i in 0 until jsonArray.length()) {
+                                    val obj = jsonArray.getJSONObject(i)
+                                    profiles.add(mapOf(
+                                        "id" to obj.getString("id"),
+                                        "nickname" to obj.getString("pseudonym"),
+                                        "ageGroupIndex" to when (obj.getString("ageBand")) {
+                                            "3-5" -> 0
+                                            "6-9" -> 1
+                                            "10-13" -> 2
+                                            else -> 1
+                                        },
+                                        "avatarId" to obj.optString("avatar", "otter"),
+                                        "languageCode" to obj.optString("language", "fr"),
+                                        "isActive" to (if (obj.getBoolean("isActive")) 1 else 0),
+                                        "createdAt" to obj.optString("createdAt"),
+                                        "updatedAt" to obj.optString("updatedAt"),
+                                    ))
+                                }
+
+                                // Insère chaque profil dans Room
+                                for (profileMap in profiles) {
+                                    profileRepository.saveProfile(mapToEntity(profileMap))
+                                }
+
+                                mainHandler.post {
+                                    result.success(profiles)
+                                }
+                            } catch (e: Exception) {
+                                Log.e("TILOO_SYNC", "Sync profiles exception: ${e.message}", e)
+                                mainHandler.post {
+                                    result.error("SYNC_ERROR", e.message, null)
+                                }
                             }
                         }
                     }

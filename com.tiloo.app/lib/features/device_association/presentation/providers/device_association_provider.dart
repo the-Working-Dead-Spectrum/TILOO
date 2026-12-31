@@ -12,6 +12,12 @@ final deviceAssociationRepositoryProvider =
 });
 
 class DeviceAssociationNotifier extends AsyncNotifier<Device?> {
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  bool get isLoading => _isLoading;
+  String? get errorMessage => _errorMessage;
+
   @override
   Future<Device?> build() async {
     final repo = ref.read(deviceAssociationRepositoryProvider);
@@ -39,37 +45,53 @@ class DeviceAssociationNotifier extends AsyncNotifier<Device?> {
   }
 
   Future<bool> pairWithCode(String code) async {
+    _isLoading = true;
+    _errorMessage = null;
+
     final repo = ref.read(deviceAssociationRepositoryProvider);
     final result = await repo.validatePairingCode(code);
 
-    return result.fold(
+    final isSuccess = result.fold(
       (failure) {
         AppLogger.e('Échec appairage: ${failure.message}',
             tag: 'DeviceAssociationNotifier');
+        _errorMessage = failure.message;
         state = AsyncValue.error(failure.message, StackTrace.empty);
         return false;
       },
-      (pairingResult) {
-        if (pairingResult.success) {
-          reload();
-        }
-        return pairingResult.success;
-      },
+      (pairingResult) => pairingResult.success,
     );
+
+    if (isSuccess) {
+      await reload();
+    } else {
+      _errorMessage = _errorMessage ??
+          'Code d\'association invalide ou expiré.';
+      state = AsyncValue.error(_errorMessage!, StackTrace.empty);
+    }
+
+    _isLoading = false;
+    return isSuccess;
   }
 
   Future<void> clearAssociation() async {
+    _isLoading = true;
+    _errorMessage = null;
+
     final repo = ref.read(deviceAssociationRepositoryProvider);
     final result = await repo.clearDeviceAssociation();
     result.fold(
       (failure) {
         AppLogger.e('Échec dissociation: ${failure.message}',
             tag: 'DeviceAssociationNotifier');
+        _errorMessage = failure.message;
       },
       (_) {
         state = const AsyncValue.data(null);
       },
     );
+
+    _isLoading = false;
   }
 }
 
@@ -77,3 +99,8 @@ final deviceAssociationProvider =
     AsyncNotifierProvider<DeviceAssociationNotifier, Device?>(
   DeviceAssociationNotifier.new,
 );
+
+final deviceAssociationNotifierProvider =
+    Provider<DeviceAssociationNotifier>((ref) {
+  return ref.read(deviceAssociationProvider.notifier);
+});
