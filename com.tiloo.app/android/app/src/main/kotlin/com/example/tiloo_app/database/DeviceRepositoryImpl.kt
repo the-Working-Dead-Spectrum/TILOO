@@ -2,6 +2,7 @@
 package com.example.tiloo_app.database
 
 import android.content.Context
+import android.util.Log
 import com.example.tiloo_app.keystore.KeystoreHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,14 +20,16 @@ class DeviceRepositoryImpl(
     private val deviceProfileDao = database.deviceProfileDao()
 
     // À configurer selon l'environnement de déploiement.
-    private val baseUrl = "https://api.tiloo.app"
+    // Émulateur Android : 10.0.2.2 pointe vers localhost de la machine hôte.
+    // Appareil physique : remplacer par l'adresse IP de la machine.
+    private val baseUrl = "http://10.0.2.2:3000"
 
-    suspend fun validatePairingCode(code: String): String? =
+    suspend fun validatePairingCode(code: String): String =
         withContext(Dispatchers.IO) {
             var connection: HttpURLConnection? = null
 
             try {
-                connection = URL("$baseUrl/api/v1/pairing/validate")
+                connection = URL("$baseUrl/api/v1/devices/pair")
                     .openConnection() as HttpURLConnection
 
                 connection.requestMethod = "POST"
@@ -38,8 +41,10 @@ class DeviceRepositoryImpl(
                 connection.connectTimeout = 15000
                 connection.readTimeout = 15000
 
+                // Le serveur attend "code" et "name" (recommandations-tiloo.md §3.1)
                 val body = JSONObject()
                     .put("code", code)
+                    .put("name", "TILOO Device")
                     .toString()
 
                 connection.outputStream.use { output ->
@@ -55,10 +60,22 @@ class DeviceRepositoryImpl(
                         connection.errorStream
                     }
                 )?.bufferedReader()?.use { it.readText() }
-                    ?: return@withContext null
+
+                if (responseBody.isNullOrBlank()) {
+                    Log.e("TILOO_PAIRING", "Pairing HTTP $responseCode: empty body")
+                    throw PairingException(
+                        "Erreur serveur (code $responseCode), réponse vide."
+                    )
+                }
 
                 if (responseCode !in 200..299) {
-                    return@withContext null
+                    Log.e(
+                        "TILOO_PAIRING",
+                        "Pairing HTTP $responseCode: $responseBody"
+                    )
+                    throw PairingException(
+                        "Échec d'association (HTTP $responseCode): $responseBody"
+                    )
                 }
 
                 val json = JSONObject(responseBody)
@@ -70,7 +87,13 @@ class DeviceRepositoryImpl(
                     .takeIf { it.isNotBlank() }
 
                 if (deviceToken == null || deviceId == null) {
-                    return@withContext null
+                    Log.e(
+                        "TILOO_PAIRING",
+                        "Pairing response missing deviceToken/deviceId: $responseBody"
+                    )
+                    throw PairingException(
+                        "Réponse du serveur incomplète (token ou identifiant manquant)."
+                    )
                 }
 
                 val familyId = json.optString("familyId")
@@ -98,8 +121,11 @@ class DeviceRepositoryImpl(
 
                 deviceToken
 
+            } catch (e: PairingException) {
+                throw e
             } catch (e: Exception) {
-                null
+                Log.e("TILOO_PAIRING", "Pairing exception: ${e.message}", e)
+                throw PairingException("Impossible de joindre le serveur: ${e.message}")
             } finally {
                 connection?.disconnect()
             }
@@ -149,3 +175,5 @@ class DeviceRepositoryImpl(
         return deviceProfileDao.getProfilesForDevice(deviceId)
     }
 }
+
+class PairingException(message: String) : Exception(message)

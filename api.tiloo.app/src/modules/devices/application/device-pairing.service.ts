@@ -80,4 +80,21 @@ export class DevicePairingService {
   async unlinkAll(deviceId: string, familyId: string): Promise<void> {
     await this.prisma.deviceProfile.deleteMany({ where: { deviceId, device: { familyId } } });
   }
+
+  async getDeviceProfiles(deviceId: string) {
+    const deviceProfiles = await this.prisma.deviceProfile.findMany({
+      where: { deviceId },
+      include: { child: true },
+    });
+
+    return deviceProfiles.map((dp) => ({
+      id: dp.child.id,
+      pseudonym: dp.child.pseudonym,
+      avatar: dp.child.avatar,
+      ageBand: dp.child.ageBand,
+      language: dp.child.language,
+      isActive: dp.isActive,
+      dailyLimitMinutes: dp.child.dailyLimitMinutes,
+    }));
+  }
 }

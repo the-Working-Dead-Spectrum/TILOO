@@ -1,10 +1,14 @@
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Accès Internet requis pour l'association et la synchronisation (tous les build types) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:label="TILOO"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true">
 
         <activity
             android:name=".MainActivity"

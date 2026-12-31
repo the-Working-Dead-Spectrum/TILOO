@@ -131,4 +131,21 @@ class DeviceAssociationRepositoryImpl implements DeviceAssociationRepository {
       return Left(UnknownFailure(message: e.toString()));
     }
   }
+
+  @override
+  Future<Either<Failure, List<Map<String, dynamic>>>> syncProfiles(String deviceId) async {
+    try {
+      final result = await _channel.invokeMethod<List<dynamic>>('syncProfiles', {'deviceId': deviceId});
+      if (result == null) {
+        return const Right([]);
+      }
+      return Right(result.map((item) => Map<String, dynamic>.from(item as Map)).toList());
+    } on PlatformException catch (e) {
+      AppLogger.e('Erreur Plateforme syncProfiles.', tag: 'DeviceRepo', error: e);
+      return Left(ServerFailure(message: e.message ?? 'Erreur inconnue', code: e.code));
+    } catch (e, s) {
+      AppLogger.e('Erreur inattendue syncProfiles.', tag: 'DeviceRepo', error: e, stackTrace: s);
+      return Left(UnknownFailure(message: e.toString()));
+    }
+  }
 }

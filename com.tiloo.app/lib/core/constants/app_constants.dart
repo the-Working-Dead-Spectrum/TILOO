@@ -22,7 +22,6 @@ class AppRoutes {
 
   static const String root = '/';
   static const String pairing = '/pairing';
-  static const String createProfile = '/create-profile';
   static const String launcher = '/launcher';
   static const String profileSelection = '/profile-selection';
   static const String parentMode = '/parent-mode';
