@@ -1,10 +1,6 @@
 <template>
-  <default-layout
-    page-title="Notifications"
-    page-subtitle="Alertes et messages"
-    page-icon="notifications"
-    page-description="Consultez les notifications des enfants et gérez vos préférences."
-  >
+  <div class="page">
+    <div class="page-head"><h1>Notifications</h1><p>Consultez les notifications des enfants et gérez vos préférences.</p></div>
     <!-- Barre d'actions -->
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md mb-gutter-lg">
       <div>
@@ -59,7 +55,7 @@
         Vous êtes à jour. Aucune notification en attente.
       </p>
     </div>
-  </default-layout>
+  </div>
 </template>
 
 <script setup lang="ts">

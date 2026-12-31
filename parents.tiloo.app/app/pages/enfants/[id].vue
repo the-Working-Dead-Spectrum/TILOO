@@ -1,10 +1,6 @@
 <template>
-  <default-layout
-    :page-title="childPseudonym"
-    page-subtitle="Profil et règles"
-    page-icon="person"
-    :page-description="`Gérez les règles de temps, d&#39;applications et de sites pour ${childPseudonym}.`"
-  >
+  <div class="page">
+    <div class="page-head"><h1>{{ childPseudonym }}</h1></div>
     <!-- Sous-navigation de l'enfant -->
     <nav class="mb-gutter-lg border-b border-outline-variant/60">
       <div class="overflow-x-auto pb-gutter-sm no-scrollbar">
@@ -59,8 +55,8 @@
     </nav>
 
     <!-- Contenu de la page active -->
-    <slot />
-  </default-layout>
+    <NuxtPage />
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -69,7 +65,7 @@ import { ref, computed } from 'vue';
 
 const route = useRoute();
 const childId = ref(route.params.id as string);
-const activeTab = ref('temps');
+const activeTab = computed(() => route.path.split('/')[3] || 'temps');
 
 const childPseudonym = computed(() => {
   const names: Record<string, string> = {

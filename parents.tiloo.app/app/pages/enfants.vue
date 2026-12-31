@@ -1,10 +1,6 @@
 <template>
-  <default-layout
-    page-title="Mes enfants"
-    page-subtitle="Profils et règles"
-    page-icon="family_restroom"
-    page-description="Gérez les profils enfants, leurs tranches d&#39;âge et leurs règles d&#39;utilisation."
-  >
+  <div class="page">
+    <div class="page-head"><h1>Mes enfants</h1><p>Gérez les profils enfants, leurs tranches d&#39;âge et leurs règles d&#39;utilisation.</p></div>
     <!-- État vide -->
     <div v-if="children.length === 0" class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-gutter-xl text-center">
       <span class="material-symbols-outlined text-[48px] text-surface-variant mb-gutter-md block" aria-hidden="true">person_add</span>
@@ -126,7 +122,7 @@
         <span>Ajouter enfant</span>
       </a>
     </div>
-  </default-layout>
+  </div>
 </template>
 
 <script setup lang="ts">

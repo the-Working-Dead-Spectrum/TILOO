@@ -1,10 +1,6 @@
 <template>
-  <default-layout
-    page-title="Mon compte"
-    page-subtitle="Compte familial"
-    page-icon="account_circle"
-    page-description="Gérez votre compte parent, le code PIN de sortie, la confidentialité et les notifications."
-  >
+  <div class="page">
+    <div class="page-head"><h1>Mon compte</h1><p>Gérez votre compte parent, le code PIN de sortie, la confidentialité et les notifications.</p></div>
     <!-- Contenu principal -->
     <section class="grid grid-cols-1 xl:grid-cols-2 gap-gutter-xl items-start">
       <!-- Carte 1 : Compte familial -->
@@ -252,7 +248,7 @@
         </div>
       </article>
     </section>
-  </default-layout>
+  </div>
 </template>
 
 <script setup lang="ts">

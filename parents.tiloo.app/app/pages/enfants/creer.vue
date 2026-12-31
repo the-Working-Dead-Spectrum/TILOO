@@ -1,10 +1,6 @@
 <template>
-  <default-layout
-    page-title="Nouveau profil enfant"
-    page-subtitle="Création de profil"
-    page-icon="person_add"
-    page-description="Créez le premier profil enfant pour commencer à utiliser TILOO."
-  >
+  <div class="page">
+    <div class="page-head"><h1>Nouveau profil enfant</h1><p>Créez le premier profil enfant pour commencer à utiliser TILOO.</p></div>
     <form @submit.prevent="handleCreate" class="max-w-lg space-y-gutter-lg">
       <div class="flex flex-col gap-gutter-xs">
         <label for="pseudonym" class="font-label text-label-sm text-on-surface">
@@ -100,7 +96,7 @@
         </button>
       </div>
     </form>
-  </default-layout>
+  </div>
 </template>
 
 <script setup lang="ts">

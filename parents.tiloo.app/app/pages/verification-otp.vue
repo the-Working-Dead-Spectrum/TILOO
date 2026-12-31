@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen flex flex-col items-center justify-center bg-canvas text-ink">
+  <div class="auth-page otp min-h-screen flex flex-col items-center justify-center bg-canvas text-ink">
     <div class="text-center">
       <div class="w-24 h-24 rounded-full bg-surface-container-low flex items-center justify-center mx-auto mb-gutter-lg">
         <span class="material-symbols-outlined text-[48px] text-brand-teal" aria-hidden="true">email</span>
@@ -22,10 +22,18 @@
         Votre adresse e-mail a été confirmée par le lien magique. Cliquez sur "Activer mon compte"
         pour finaliser l'activation de votre espace parent TILOO.
       </p>
-      <p v-else class="font-body text-body-md text-muted-text mb-gutter-lg">
+      <p v-else-if="otpSent" class="font-body text-body-md text-muted-text mb-gutter-lg">
         Un code de validation à 6 chiffres a été envoyé à votre adresse e-mail.
         Saisissez-le ci-dessous pour activer votre compte.
       </p>
+      <p v-else class="font-body text-body-md text-muted-text mb-gutter-lg">
+        Préparation du code de validation... Si rien ne vous arrive, cliquez sur
+        "Renvoyer le code" ci-dessous.
+      </p>
+
+      <div v-if="sendError" class="p-gutter-md mb-gutter-md rounded-md bg-error-container text-on-error-container">
+        <span class="font-body text-body-md">{{ sendError }}</span>
+      </div>
 
       <!-- Code OTP (si pas encore activé et pas en mode magic link) -->
       <div v-if="!activated && !magicLinkMode" class="w-full max-w-md space-y-gutter-md">
@@ -48,7 +56,7 @@
 
         <button
           @click="handleVerify"
-          :disabled="verifying || !otpCode.value"
+          :disabled="verifying || !otpCode"
           class="w-full min-h-[44px] px-gutter-lg rounded-md bg-brand-teal text-on-primary font-label text-label-lg hover:bg-brand-soft transition-colors disabled:bg-surface-container-low disabled:text-muted-text"
         >
           {{ verifying ? 'Vérification...' : 'Activer mon compte' }}
@@ -107,10 +115,11 @@
 </template>
 
 <script setup lang="ts">
+definePageMeta({ layout: false });
 import { useAuthStore } from '~/stores/auth';
 import { ref, computed, onMounted } from 'vue';
 import { navigateTo, useRoute } from '#app';
-import { authApi } from '~/utils/api';
+import { authApi, ApiError } from '~/utils/api';
 
 const authStore = useAuthStore();
 
@@ -120,6 +129,8 @@ const verifying = ref(false);
 const activating = ref(false);
 const verifyError = ref<string | null>(null);
 const activateError = ref<string | null>(null);
+const sendError = ref<string | null>(null);
+const otpSent = ref(false);
 const activated = ref(false);
 
 const magicLinkMode = computed(() =>
@@ -130,8 +141,52 @@ onMounted(async () => {
   // Si on arrive depuis un magic link, essayer l'activation directe
   if (magicLinkMode.value) {
     await activateFromMagicLink();
+    return;
   }
+  // Envoyer le code automatiquement à l'arrivée sur la page (inscription,
+  // connexion d'un compte non activé, ou accès direct) pour qu'un e-mail
+  // soit bien déclenché à la création/du chargement du compte.
+  await sendOtp();
 });
+
+const OTP_SENT_KEY = 'tiloo:otp-sent-at';
+const OTP_SENT_TTL_MS = 60_000;
+
+function recentlySent(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem(OTP_SENT_KEY) ?? 0);
+    return Date.now() - last < OTP_SENT_TTL_MS;
+  } catch {
+    return false;
+  }
+}
+
+async function sendOtp(force = false) {
+  sendError.value = null;
+  // Éviter un second envoi immédiat au rafraîchissement de la page
+  // (le code déjà envoyé reste valide).
+  if (!force && recentlySent()) {
+    otpSent.value = true;
+    return;
+  }
+  try {
+    await authApi.sendParentOtp();
+    otpSent.value = true;
+    try {
+      sessionStorage.setItem(OTP_SENT_KEY, String(Date.now()));
+    } catch {
+      // sessionStorage indisponible: l'envoi a tout de même eu lieu.
+    }
+  } catch (e: any) {
+    if (e instanceof ApiError && e.status === 401) {
+      sendError.value = "Votre session a expiré. Veuillez vous reconnecter pour recevoir un nouveau code.";
+    } else if (e instanceof ApiError && e.code === 'OTP_SEND_FAILED') {
+      sendError.value = `${e.message} (limite de débit Supabase ou SMTP non configuré : réessayez dans quelques minutes).`;
+    } else {
+      sendError.value = e?.message || "Impossible d'envoyer le code. Veuillez cliquer sur 'Renvoyer le code'.";
+    }
+  }
+}
 
 async function activateFromMagicLink() {
   activating.value = true;
@@ -186,10 +241,9 @@ async function handleVerify() {
 async function resendOtp() {
   verifyError.value = null;
   activateError.value = null;
-  try {
-    await authApi.sendParentOtp();
-  } catch (e: any) {
-    verifyError.value = e?.message || 'Impossible de renvoyer le code.';
+  await sendOtp(true);
+  if (sendError.value) {
+    verifyError.value = sendError.value;
   }
 }
 

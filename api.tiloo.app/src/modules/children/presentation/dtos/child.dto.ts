@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, IsIn } from 'class-validator';
+import { IsString, IsOptional, IsIn, IsInt, Min } from 'class-validator';
 
 export class ChildDto {
   @ApiProperty()
@@ -19,6 +19,9 @@ export class ChildDto {
 
   @ApiPropertyOptional()
   profileCode?: string;
+
+  @ApiProperty()
+  dailyLimitMinutes: number;
 
   @ApiProperty()
   isActive: boolean;
@@ -48,6 +51,12 @@ export class CreateChildDto {
   @IsString()
   @IsOptional()
   language?: string;
+
+  @ApiProperty({ minimum: 1, default: 120 })
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  dailyLimitMinutes?: number;
 }
 
 export class UpdateChildDto {
@@ -70,6 +79,12 @@ export class UpdateChildDto {
   @IsOptional()
   @IsString()
   language?: string;
+
+  @ApiPropertyOptional({ minimum: 1 })
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  dailyLimitMinutes?: number;
 
   @ApiPropertyOptional()
   @IsOptional()

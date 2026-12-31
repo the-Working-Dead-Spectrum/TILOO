@@ -109,6 +109,7 @@
 </template>
 
 <script setup lang="ts">
+definePageMeta({ layout: false });
 import { ref, computed } from 'vue';
 import { authApi, ApiError } from '~/utils/api';
 import { sendPasswordResetEmail } from 'firebase/auth';

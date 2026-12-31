@@ -1,10 +1,6 @@
 <template>
-  <default-layout
-    page-title="Appareils"
-    page-subtitle="Gestion des appareils"
-    page-icon="devices"
-    page-description="Associez, configurez et surveillez les appareils de votre famille."
-  >
+  <div class="page">
+    <div class="page-head"><h1>Appareils</h1><p>Associez, configurez et surveillez les appareils de votre famille.</p></div>
     <!-- Bandeau association -->
     <div class="mb-gutter-lg p-gutter-md rounded-lg bg-primary text-on-primary flex items-center gap-gutter-md">
       <span class="material-symbols-outlined text-[24px]" aria-hidden="true">qr_code</span>
@@ -85,7 +81,7 @@
         <span>Générer un code d&#39;association</span>
       </button>
     </div>
-  </default-layout>
+  </div>
 </template>
 
 <script setup lang="ts">

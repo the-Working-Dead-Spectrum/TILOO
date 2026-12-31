@@ -1,10 +1,6 @@
 <template>
-  <default-layout
-    page-title="Rapports"
-    page-subtitle="Statistiques d&#39;utilisation"
-    page-icon="bar_chart"
-    page-description="Consultez les rapports de temps d&#39;écran et d&#39;activité de votre famille."
-  >
+  <div class="page">
+    <div class="page-head"><h1>Rapports</h1><p>Consultez les rapports de temps d&#39;écran et d&#39;activité de votre famille.</p></div>
     <!-- Filtres -->
     <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md mb-gutter-lg">
       <div>
@@ -113,7 +109,7 @@
         </div>
       </div>
     </article>
-  </default-layout>
+  </div>
 </template>
 
 <script setup lang="ts">

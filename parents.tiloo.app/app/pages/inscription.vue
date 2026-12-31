@@ -165,7 +165,7 @@
             </div>
 
             <!-- Inscription avec Google -->
-            <button
+            <button type="button"
               @click="registerWithGoogle"
               :disabled="isGoogleLoading || isLoading"
               class="w-full min-h-[44px] px-gutter-lg rounded-full border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-lg flex items-center justify-center gap-gutter-sm hover:bg-surface-container-low transition-colors disabled:opacity-60"
