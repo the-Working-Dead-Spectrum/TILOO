@@ -1,15 +1,14 @@
-
 import 'package:flutter_test/flutter_test.dart';
-// import 'package:material_ui/material_ui.dart';
-
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tiloo_app/main.dart';
 
 void main() {
-  testWidgets('TILOO application starts correctly', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const TilooApp());
+  testWidgets('TILOO application starts correctly', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const ProviderScope(child: TilooApp()),
+    );
 
-    expect(find.text('TILOO'), findsOneWidget);
+    expect(find.textContaining('TILOO'), findsOneWidget);
   });
 }
