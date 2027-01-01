@@ -6,15 +6,18 @@ import { DevicePairingController } from './presentation/device-pairing.controlle
 import { DeviceProfilesController } from './presentation/device-profiles.controller.js';
 import { PrismaDeviceRepository } from './infrastructure/prisma-device.repository.js';
 import { PrismaService } from '../../shared/infrastructure/database/prisma.service.js';
+import { DeviceSyncService } from './application/device-sync.service.js';
+import { DeviceSyncController } from './presentation/device-sync.controller.js';
 
 @Module({
   providers: [
     DeviceService,
     DevicePairingService,
+    DeviceSyncService,
     PrismaService,
     { provide: 'DeviceRepository', useClass: PrismaDeviceRepository },
   ],
-  controllers: [DevicesController, DevicePairingController, DeviceProfilesController],
+  controllers: [DevicesController, DevicePairingController, DeviceProfilesController, DeviceSyncController],
   exports: [DeviceService],
 })
 export class DevicesModule {}
