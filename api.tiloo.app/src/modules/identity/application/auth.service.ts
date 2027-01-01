@@ -15,6 +15,8 @@ import type {
 import {
   UserNotFoundException,
   InactiveAccountException,
+  AccountTypeMismatchException,
+  AdminAccountNotProvisionedException,
   EmailNotVerifiedException,
 } from '../domain/exceptions.js';
 import { SyncUserDto, SyncFirebaseOutput } from './dto/sync-user.dto.js';
@@ -65,18 +67,15 @@ export class AuthService {
       if (user.status === 'suspended') {
         throw new InactiveAccountException();
       }
+      if (user.accountType !== 'parent') {
+        throw new AccountTypeMismatchException();
+      }
 
       // Account already linked to this Firebase UID: return its public profile.
       // No role is assigned or modified here: roles come from the database only,
       // and the client can never influence them.
-      return { user: this.mapToPublicProfile(user), isNewUser: false };
-    }
-
-    // 2. Firebase UID not linked: this is an email-based re-attachment.
-    //    Require a verified email to prevent account takeover by email
-    //    (an attacker could otherwise claim an account by guessing its email).
-    if (!input.emailVerified) {
-      throw new EmailNotVerifiedException();
+      const current = await this.activateIfVerified(user, input.emailVerified);
+      return { user: this.mapToPublicProfile(current), isNewUser: false };
     }
 
     const existingByEmail = await this.userRepository.findByEmail(input.email);
@@ -87,12 +86,21 @@ export class AuthService {
       if (existingByEmail.status === 'suspended') {
         throw new InactiveAccountException();
       }
+      if (existingByEmail.accountType !== 'parent') {
+        throw new AccountTypeMismatchException();
+      }
+
+      // Linking by address is only safe once Firebase has proven its ownership.
+      if (!input.emailVerified) {
+        throw new EmailNotVerifiedException();
+      }
 
       const linkedUser = await this.userRepository.linkFirebaseUid(
         existingByEmail.id,
         input.firebaseUid,
       );
-      return { user: this.mapToPublicProfile(linkedUser), isNewUser: false };
+      const current = await this.activateIfVerified(linkedUser, true);
+      return { user: this.mapToPublicProfile(current), isNewUser: false };
     }
 
     // 3. No existing account: create one from the verified token.
@@ -100,10 +108,50 @@ export class AuthService {
       firebaseUid: input.firebaseUid,
       email: input.email,
       emailVerified: input.emailVerified,
+      status: input.emailVerified ? 'active' : 'pending',
+      accountType: 'parent',
     });
 
     // No super_administrator (or any admin) role is assigned automatically.
     return { user: this.mapToPublicProfile(user), isNewUser: true };
+  }
+
+  async syncAdmin(input: SyncFirebaseInput): Promise<SyncFirebaseOutput> {
+    let user = await this.userRepository.findByFirebaseUid(input.firebaseUid);
+    if (user) {
+      if (user.accountType !== 'admin') {
+        throw new AccountTypeMismatchException();
+      }
+      if (user.status === 'deleted') throw new UserNotFoundException();
+      if (user.status === 'suspended') throw new InactiveAccountException();
+      return { user: this.mapToPublicProfile(user), isNewUser: false };
+    }
+
+    const existingByEmail = await this.userRepository.findByEmail(input.email);
+    if (!existingByEmail) {
+      throw new AdminAccountNotProvisionedException();
+    }
+    if (existingByEmail.accountType !== 'admin') {
+      throw new AccountTypeMismatchException();
+    }
+    if (existingByEmail.status === 'deleted') throw new UserNotFoundException();
+    if (existingByEmail.status === 'suspended') throw new InactiveAccountException();
+    if (!input.emailVerified) throw new EmailNotVerifiedException();
+    const linkedUser = await this.userRepository.linkFirebaseUid(
+      existingByEmail.id,
+      input.firebaseUid,
+    );
+    return { user: this.mapToPublicProfile(linkedUser), isNewUser: false };
+  }
+
+  private async activateIfVerified(user: User, emailVerified?: boolean): Promise<User> {
+    if (user.status !== 'pending' || !emailVerified) {
+      return user;
+    }
+    return this.userRepository.update({
+      where: { id: user.id },
+      data: { status: 'active', emailVerified: true },
+    });
   }
 
   /**

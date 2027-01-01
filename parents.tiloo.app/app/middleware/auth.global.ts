@@ -1,29 +1,17 @@
-/**
- * Middleware global d'authentification
- * Redirige les utilisateurs non authentifiés vers la page de connexion (racine /)
- * sauf pour les routes publiques (inscription, mot-de-passe-oublie)
- */
+const PUBLIC_ROUTES = ['/', '/connexion', '/login', '/inscription', '/mot-de-passe-oublie', '/verification-email'];
 
 export default defineNuxtRouteMiddleware(async (to) => {
   const authStore = useAuthStore();
+  await authStore.restore();
 
-  // Routes qui n'exigent pas d'authentification (hors racine /)
-  const authPublicRoutes = [
-    '/connexion',
-    '/inscription',
-    '/mot-de-passe-oublie',
-  ];
-
-  // Si l'utilisateur est authentifié et essaie d'accéder à une page publique
-  // (connexion, inscription, mot-de-passe-oublie), le rediriger vers le tableau de bord.
-  // Sur '/', on laisse afficher la connexion même si authentifié (c'est la page de connexion).
-  if (authStore.isAuthenticated && authPublicRoutes.includes(to.path)) {
-    return navigateTo('/tableau-de-bord');
+  if (!authStore.isAuthenticated) {
+    return PUBLIC_ROUTES.includes(to.path) ? undefined : navigateTo('/');
   }
-
-  // Si l'utilisateur n'est pas authentifié, rediriger vers la page de connexion (/).
-  // Sauf si l'utilisateur est déjà sur une page d'authentification publique.
-  if (!authStore.isAuthenticated && to.path !== '/' && !authPublicRoutes.includes(to.path)) {
-    return navigateTo('/');
+  if (authStore.isPending) {
+    return to.path === '/verification-email' ? undefined : navigateTo('/verification-email');
+  }
+  // Administration routes do not exist for parents.
+  if (to.path.startsWith('/dashbord') || (authStore.isActive && PUBLIC_ROUTES.includes(to.path))) {
+    return navigateTo('/tableau-de-bord');
   }
 });

@@ -1,238 +1,128 @@
 <template>
-  <default-layout
-    page-title="Tableau de bord"
-    page-subtitle="Vue d&#39;ensemble de la famille"
-    page-icon="dashboard"
-    page-description="Que dois-je traiter, où en est chaque enfant, et tout fonctionne-t-il ?"
-  >
-    <!-- Bandeau supérieur : demandes et alertes -->
-    <div v-if="hasPendingRequests" class="mb-gutter-lg p-gutter-md rounded-lg bg-warning-container text-on-warning flex items-center gap-gutter-md border border-outline-variant/60">
-      <span class="material-symbols-outlined text-[24px]" aria-hidden="true">assignment</span>
-      <div class="flex flex-col">
-        <span class="font-label text-label-lg text-on-warning">{{ pendingRequestsCount }} demande{{ pendingRequestsCount > 1 ? 's' : '' }} en attente</span>
-        <span class="font-body text-body-sm text-on-warning-variant">Un enfant demande plus de temps ou un accès.</span>
+  <div class="dash">
+    <div class="head">
+      <div>
+        <h1>Tableau de bord</h1>
+        <p>Ce qu’il faut traiter et où en est chaque enfant.</p>
       </div>
-      <a
-        href="/demandes"
-        class="ml-auto px-gutter-md py-gutter-xs rounded-full bg-warning text-on-warning font-label text-label-sm"
-      >
-        Voir les demandes
-      </a>
+      <NuxtLink to="/enfants/creer" class="btn solid">Ajouter un enfant</NuxtLink>
     </div>
 
-    <!-- Alertes critiques -->
-    <div v-if="hasCriticalAlerts" class="mb-gutter-lg p-gutter-md rounded-lg bg-error-container text-on-error-container flex items-center gap-gutter-md border border-outline-variant/60">
-      <span class="material-symbols-outlined text-[24px]" aria-hidden="true">warning</span>
-      <div class="flex flex-col">
-        <span class="font-label text-label-lg text-on-error">Appareil hors ligne depuis plus de 48 h</span>
-        <span class="font-body text-body-sm text-on-error-variant">La synchronisation n&#39;est plus assurée.</span>
-      </div>
+    <DataState :pending="pending" :error="error" @retry="refresh" />
+
+    <template v-if="data">
+    <div class="kpis">
+      <NuxtLink v-for="k in kpis" :key="k.label" :to="k.to" class="card kpi">
+        <span class="ico" :class="k.tone"><span class="material-symbols-outlined" aria-hidden="true">{{ k.icon }}</span></span>
+        <span><small>{{ k.label }}</small><strong>{{ k.value }}</strong><em :class="k.tone">{{ k.note }}</em></span>
+      </NuxtLink>
     </div>
 
-    <!-- Colonne principale : cartes enfants -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg">
-      <!-- État vide : aucun enfant -->
-      <div v-if="children.length === 0" class="col-span-full bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-gutter-xl text-center">
-        <span class="material-symbols-outlined text-[48px] text-surface-variant mb-gutter-md block" aria-hidden="true">person_add</span>
-        <h3 class="font-headline text-headline-md text-on-surface mb-gutter-sm">Aucun enfant créé</h3>
-        <p class="font-body text-body-md text-on-surface-variant mb-gutter-lg">
-          Commencez par créer le premier profil enfant pour commencer à utiliser TILOO.
-        </p>
-        <a
-          href="/enfants"
-          class="inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-lg rounded-full bg-primary text-on-primary font-label text-label-lg"
-        >
-          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">person_add</span>
-          <span>Créer un profil enfant</span>
-        </a>
+    <div class="grid">
+      <div class="card">
+        <div class="title"><h2>Temps d’écran sur 7 jours</h2><NuxtLink to="/rapports">Voir les rapports</NuxtLink></div>
+        <div class="chart">
+          <div v-for="d in week" :key="d.day" class="col">
+            <b>{{ formatMinutes(d.value) }}</b>
+            <div class="track"><i :style="{ height: (d.value / weekMax) * 100 + '%' }"></i></div>
+            <small>{{ d.day }}</small>
+          </div>
+        </div>
       </div>
 
-      <!-- Cartes enfants -->
-      <div
-        v-for="child in children"
-        :key="child.id"
-        class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-gutter-lg shadow-sm flex flex-col gap-gutter-md"
-      >
-        <!-- En-tête de la carte -->
-        <div class="flex items-center gap-gutter-md">
-          <div class="w-12 h-12 rounded-full bg-aqua-sky text-primary flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-[24px]" aria-hidden="true">child_care</span>
-          </div>
-          <div class="flex-1">
-            <h3 class="font-headline text-headline-md text-on-surface">{{ child.pseudonym }}</h3>
-            <span class="font-label text-label-sm text-on-surface-variant">{{ child.ageBand }} ans · {{ child.language }}</span>
-          </div>
-          <span
-            :class="[
-              'px-gutter-sm py-gutter-xs rounded-full text-label-sm font-label',
-              child.isActive ? 'bg-success text-on-success' : 'bg-outline-variant text-on-surface-variant'
-            ]"
-          >
-            {{ child.isActive ? 'Actif' : 'Inactif' }}
-          </span>
+      <div class="card">
+        <div class="title"><h2>À traiter</h2><NuxtLink to="/demandes">Toutes les demandes</NuxtLink></div>
+        <p v-if="!data.requests.length">Aucune demande en attente.</p>
+        <div v-for="r in data.requests.slice(0, 5)" :key="r.id" class="row">
+          <span><b>{{ r.childName }}</b><small>{{ describeRequest(r) }}</small></span>
+          <NuxtLink to="/demandes" class="btn">Examiner</NuxtLink>
         </div>
+      </div>
 
-        <!-- Temps d'écran -->
-        <div class="flex flex-col gap-gutter-sm">
-          <div class="flex items-center justify-between">
-            <span class="font-label text-label-sm text-on-surface-variant">Temps utilisé aujourd&#39;hui</span>
-            <span class="font-mono text-mono-md text-on-surface">1h 24min</span>
+      <div class="card">
+        <div class="title"><h2>Enfants</h2><NuxtLink to="/enfants">Gérer</NuxtLink></div>
+        <p v-if="!data.children.length">Aucun profil enfant pour le moment.</p>
+        <div v-for="c in data.children" :key="c.id" class="child">
+          <div class="row">
+            <span><b>{{ c.pseudonym }}</b><small>{{ c.ageBand }} ans, {{ formatMinutes(c.todayUsedMinutes) }} sur {{ formatMinutes(c.dailyLimitMinutes) }}</small></span>
+            <NuxtLink :to="`/enfants/${c.id}/temps`" class="btn">Gérer le temps</NuxtLink>
           </div>
-          <div class="w-full bg-surface-container-low rounded-full h-4 overflow-hidden">
-            <div
-              class="bg-primary h-full transition-all duration-500"
-              :style="{ width: childUsagePercent + '%' }"
-            ></div>
-          </div>
-          <div class="flex items-center justify-between">
-            <span class="font-label text-label-sm text-on-surface-variant">Temps restant</span>
-            <span class="font-mono text-mono-md text-on-surface">36 min</span>
+          <div class="bar" role="progressbar" :aria-label="`Temps utilisé par ${c.pseudonym}`" :aria-valuenow="c.todayUsedMinutes" aria-valuemin="0" :aria-valuemax="c.dailyLimitMinutes">
+            <i :style="{ width: Math.min(100, (c.todayUsedMinutes / c.dailyLimitMinutes) * 100) + '%' }"></i>
           </div>
         </div>
+      </div>
 
-        <!-- Statut et appareil -->
-        <div class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline-variant/40">
-          <span class="font-label text-label-sm text-on-surface-variant">
-            Dernier appareil : {{ child.lastDevice || 'Non associé' }}
-          </span>
-          <span class="font-label text-label-sm text-on-surface">{{ child.lastSync || 'hors ligne' }}</span>
-        </div>
-
-        <!-- Actions rapides -->
-        <div class="flex flex-wrap gap-gutter-sm pt-gutter-md">
-          <button
-            type="button"
-            class="flex-1 min-w-[120px] min-h-[44px] px-gutter-md py-gutter-sm rounded-lg border border-outline-variant text-label-sm font-label text-on-surface hover:bg-surface-container-low transition-colors"
-          >
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-            <span>+15 min</span>
-          </button>
-          <button
-            type="button"
-            class="flex-1 min-w-[120px] min-h-[44px] px-gutter-md py-gutter-sm rounded-lg border border-outline-variant text-label-sm font-label text-on-surface hover:bg-surface-container-low transition-colors"
-          >
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">lock</span>
-            <span>Verrouiller</span>
-          </button>
-          <button
-            type="button"
-            class="flex-1 min-w-[120px] min-h-[44px] px-gutter-md py-gutter-sm rounded-lg border border-outline-variant text-label-sm font-label text-on-surface hover:bg-surface-container-low transition-colors"
-          >
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">rule</span>
-            <span>Règles</span>
-          </button>
+      <div class="card">
+        <div class="title"><h2>Appareils</h2><NuxtLink to="/appareils">Associer ou gérer</NuxtLink></div>
+        <p v-if="!data.devices.length">Aucun appareil associé.</p>
+        <div v-for="d in data.devices" :key="d.id" class="row">
+          <span><b>{{ d.name }}</b><small>Dernière synchronisation : {{ formatDateTime(d.lastSyncAt) }}</small></span>
+          <span class="pill" :class="{ off: !d.online }">{{ d.online ? 'En ligne' : 'Hors ligne' }}</span>
         </div>
       </div>
     </div>
-
-    <!-- Colonne latérale : état des appareils et activité récente -->
-    <div class="hidden lg:block lg:col-span-1">
-      <!-- État des appareils -->
-      <article class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-gutter-lg shadow-sm flex flex-col gap-gutter-lg">
-        <h3 class="font-headline text-headline-sm text-on-surface">État des appareils</h3>
-        <div class="flex flex-col gap-gutter-sm">
-          <div class="flex items-center justify-between gap-gutter-sm p-gutter-sm rounded-lg bg-surface-container-low">
-            <div class="flex items-center gap-gutter-sm">
-              <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">tablet_android</span>
-              <span class="font-body text-body-sm text-on-surface">Tablette famille</span>
-            </div>
-            <span class="px-gutter-sm py-gutter-xs rounded-full bg-success text-on-success font-label text-label-xs">En ligne</span>
-          </div>
-          <div class="flex items-center justify-between gap-gutter-sm p-gutter-sm rounded-lg bg-surface-container-low">
-            <div class="flex items-center gap-gutter-sm">
-              <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">phone_android</span>
-              <span class="font-body text-body-sm text-on-surface">Smartphone enfant</span>
-            </div>
-            <span class="px-gutter-sm py-gutter-xs rounded-full bg-outline-variant text-on-surface-variant font-label text-label-xs">Hors ligne</span>
-          </div>
-        </div>
-      </article>
-
-      <!-- Activité récente -->
-      <article class="mt-gutter-lg bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-gutter-lg shadow-sm flex flex-col gap-gutter-lg">
-        <h3 class="font-headline text-headline-sm text-on-surface">Activité récente</h3>
-        <div class="flex flex-col gap-gutter-sm max-h-[400px] overflow-y-auto">
-          <div class="flex items-center gap-gutter-sm p-gutter-sm rounded-lg bg-surface-container-low">
-            <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">schedule</span>
-            <div class="flex-1">
-              <span class="font-body text-body-sm text-on-surface">Temps écran utilisé</span>
-              <span class="font-label text-label-xs text-on-surface-variant">Il y a 2 heures</span>
-            </div>
-          </div>
-          <div class="flex items-center gap-gutter-sm p-gutter-sm rounded-lg bg-surface-container-low">
-            <span class="material-symbols-outlined text-[20px] text-secondary" aria-hidden="true">lock</span>
-            <div class="flex-1">
-              <span class="font-body text-body-sm text-on-surface">Appareil verrouillé</span>
-              <span class="font-label text-label-xs text-on-surface-variant">Il y a 5 heures</span>
-            </div>
-          </div>
-        </div>
-      </article>
-    </div>
-
-    <!-- Temps d'écran 7 derniers jours (bas de page) -->
-    <section class="mt-gutter-lg bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-gutter-xl shadow-sm">
-      <h3 class="font-headline text-headline-md text-on-surface mb-gutter-lg">Temps d&#39;écran - 7 derniers jours</h3>
-      <div class="flex items-end gap-gutter-sm h-48">
-        <div
-          v-for="day in weeklyData"
-          :key="day.day"
-          class="flex-1 flex flex-col items-center gap-gutter-xs"
-        >
-          <div
-            class="w-full bg-primary rounded-t-lg transition-all duration-300"
-            :style="{ height: day.height + '%' }"
-          ></div>
-          <span class="font-label text-label-sm text-on-surface-variant">{{ day.day }}</span>
-          <span class="font-mono text-mono-sm text-on-surface">{{ day.value }}h</span>
-        </div>
-      </div>
-      <div class="flex justify-between mt-gutter-sm">
-        <span class="font-label text-label-sm text-on-surface-variant">Lun</span>
-        <span class="font-label text-label-sm text-on-surface-variant">Dim</span>
-      </div>
-    </section>
-  </default-layout>
+    </template>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import { parentApi } from '~/utils/api';
+import { describeRequest, formatDateTime, formatDay, formatMinutes } from '~/utils/format';
 
-// Données simulées - à remplacer par des appels API réels
-const children = [
-  {
-    id: 'child-1',
-    pseudonym: 'Léo',
-    ageBand: '6-9',
-    language: 'fr',
-    isActive: true,
-    lastDevice: 'Tablette famille',
-    lastSync: 'Il y a 15 min'
-  },
-  {
-    id: 'child-2',
-    pseudonym: 'Chloé',
-    ageBand: '3-5',
-    language: 'fr',
-    isActive: true,
-    lastDevice: 'Smartphone enfant',
-    lastSync: 'Il y a 2h'
-  }
-];
+const { data, pending, error, refresh } = useResource(parentApi.dashboard);
 
-const childUsagePercent = 60;
+const week = computed(() => (data.value?.week ?? []).map((d) => ({ day: formatDay(d.date), value: d.minutes })));
+const weekMax = computed(() => Math.max(60, ...week.value.map((d) => d.value)));
 
-const hasPendingRequests = true;
-const pendingRequestsCount = 2;
-const hasCriticalAlerts = true;
-
-const weeklyData = [
-  { day: 'Lun', value: 1.5, height: 30 },
-  { day: 'Mar', value: 2.0, height: 40 },
-  { day: 'Mer', value: 1.0, height: 20 },
-  { day: 'Jeu', value: 1.8, height: 36 },
-  { day: 'Ven', value: 2.5, height: 50 },
-  { day: 'Sam', value: 3.0, height: 60 },
-  { day: 'Dim', value: 0.5, height: 10 }
-];
+const kpis = computed(() => {
+  if (!data.value) return [];
+  const { kpis: k, children } = data.value;
+  const allowed = children.filter((c) => c.isActive).reduce((sum, c) => sum + c.dailyLimitMinutes, 0);
+  const offline = k.totalDevices - k.onlineDevices;
+  return [
+    { label: 'Temps aujourd’hui', value: formatMinutes(k.todayUsedMinutes), note: `Sur ${formatMinutes(allowed)} autorisées`, icon: 'schedule', to: '/rapports', tone: '' },
+    { label: 'Demandes en attente', value: k.pendingRequests, note: k.pendingRequests ? 'Votre décision est attendue' : 'Rien à traiter', icon: 'assignment', to: '/demandes', tone: k.pendingRequests ? 'warn' : '' },
+    { label: 'Enfants actifs', value: k.activeChildren, note: `${children.length} profil(s)`, icon: 'family_restroom', to: '/enfants', tone: '' },
+    { label: 'Appareils en ligne', value: `${k.onlineDevices} / ${k.totalDevices}`, note: offline ? `${offline} à vérifier` : 'Tout est à jour', icon: 'devices', to: '/appareils', tone: offline ? 'bad' : '' },
+  ];
+});
 </script>
+
+<style scoped>
+.dash { display: grid; gap: 20px; color: var(--parent-ink); }
+.head, .title, .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.head { flex-wrap: wrap; }
+h1 { font: 800 1.75rem/1.2 Nunito, sans-serif; }
+h2 { font: 700 1.05rem Nunito, sans-serif; }
+p, small { color: var(--parent-muted); font-size: .8rem; display: block; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+.card { background: var(--parent-surface); border: 1px solid var(--parent-border); border-radius: 14px; box-shadow: var(--parent-shadow); padding: 20px; min-width: 0; }
+.kpi { display: flex; gap: 14px; }
+.kpi strong { display: block; font: 800 1.75rem Nunito, sans-serif; }
+.kpi em { font-style: normal; font-size: .75rem; color: var(--parent-muted); }
+.ico { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; flex: none; background: var(--parent-brand-soft); color: var(--parent-brand); }
+.ico.warn { background: #fff1e0; color: #b35c00; }
+.ico.bad { background: #fdeaea; color: #ba1a1a; }
+em.warn { color: #b35c00; } em.bad { color: #ba1a1a; }
+.grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
+.title { margin-bottom: 12px; }
+.title a { color: var(--parent-brand); font-size: .8rem; font-weight: 600; }
+.chart { display: flex; gap: 10px; height: 220px; }
+.col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.col b { font-size: .75rem; white-space: nowrap; }
+.track { flex: 1; width: 100%; max-width: 36px; display: flex; align-items: flex-end; background: var(--parent-brand-soft); border-radius: 6px; }
+.track i { width: 100%; background: var(--parent-brand); border-radius: 6px; }
+.row { padding: 12px 0; }
+.row b { font-size: .9rem; }
+.row + .row, .child + .child { border-top: 1px solid var(--parent-border); }
+.child { padding-bottom: 14px; }
+.bar { height: 8px; background: var(--parent-brand-soft); border-radius: 8px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--parent-brand); }
+.btn { border: 1px solid var(--parent-border); border-radius: 8px; padding: 8px 12px; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.btn.solid { background: var(--parent-brand); color: #fff; }
+.pill { font-size: .75rem; font-weight: 600; padding: 4px 10px; border-radius: 99px; background: #e3f3ec; color: #1e7d5b; white-space: nowrap; }
+.pill.off { background: #fdeaea; color: #ba1a1a; }
+@media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+</style>

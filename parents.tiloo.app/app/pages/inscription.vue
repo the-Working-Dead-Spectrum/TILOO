@@ -12,12 +12,12 @@
         </div>
       </div>
       <nav class="hidden md:flex items-center gap-gutter-md">
-        <a
-          href="/"
+        <NuxtLink
+          to="/"
           class="px-gutter-md py-gutter-sm rounded-full border border-outline-variant text-label-sm font-label text-on-surface hover:bg-surface-container-low transition-colors"
         >
           Déjà un compte ? Se connecter
-        </a>
+        </NuxtLink>
       </nav>
     </header>
 
@@ -153,6 +153,26 @@
               </span>
               <span v-else>Créer mon compte</span>
             </button>
+
+            <!-- Séparateur -->
+            <div class="mt-gutter-lg mb-gutter-lg relative">
+              <div class="absolute inset-0 flex items-center">
+                <span class="w-full border-t border-outline-variant/60"></span>
+              </div>
+              <span class="bg-surface-container-lowest px-gutter-md text-label-sm font-label text-on-surface-variant">
+                ou
+              </span>
+            </div>
+
+            <!-- Inscription avec Google -->
+            <button type="button"
+              @click="registerWithGoogle"
+              :disabled="isGoogleLoading || isLoading"
+              class="w-full min-h-[44px] px-gutter-lg rounded-full border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-lg flex items-center justify-center gap-gutter-sm hover:bg-surface-container-low transition-colors disabled:opacity-60"
+            >
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">login</span>
+              S'inscrire avec Google
+            </button>
           </form>
 
           <!-- Message d'erreur global -->
@@ -166,9 +186,9 @@
         <div class="mt-gutter-lg text-center">
           <span class="font-body text-body-md text-on-surface-variant">
             Déjà un compte ?{' '}
-            <a href="/" class="font-label text-label-sm text-primary hover:text-primary-container transition-colors">
+            <NuxtLink to="/" class="font-label text-label-sm text-primary hover:text-primary-container transition-colors">
               Connectez-vous
-            </a>
+            </NuxtLink>
           </span>
         </div>
       </div>
@@ -192,6 +212,7 @@
 <script setup lang="ts">
 import { useAuthStore } from '~/stores/auth';
 import { ref, computed } from 'vue';
+import { errorMessage } from '~/utils/errors';
 
 const authStore = useAuthStore();
 
@@ -208,6 +229,7 @@ const passwordVisible = ref(false);
 const confirmPasswordVisible = ref(false);
 const isLoading = computed(() => authStore.isLoading);
 const authError = ref<string | null>(null);
+const isGoogleLoading = ref(false);
 
 const errors = ref({
   email: null as string | null,
@@ -264,22 +286,27 @@ function validateForm(): boolean {
   return valid;
 }
 
-async function handleRegister() {
+async function submit(action: () => Promise<unknown>, fallback: string) {
   authError.value = null;
-
-  if (!validateForm()) {
-    return;
-  }
-
   try {
-    await authStore.register(registerForm.value.email, registerForm.value.password);
-    await navigateTo('/tableau-de-bord');
-  } catch (err: any) {
-    if (err instanceof Error) {
-      authError.value = err.message || 'Une erreur est survenue lors de la création du compte.';
-    } else {
-      authError.value = 'Une erreur est survenue lors de la création du compte.';
-    }
+    await action();
+    await navigateTo(authStore.isActive ? '/tableau-de-bord' : '/verification-email');
+  } catch (err) {
+    authError.value = errorMessage(err, fallback);
   }
+}
+
+async function handleRegister() {
+  if (!validateForm()) return;
+  await submit(
+    () => authStore.register(registerForm.value.email, registerForm.value.password),
+    'Une erreur est survenue lors de la création du compte.',
+  );
+}
+
+async function registerWithGoogle() {
+  isGoogleLoading.value = true;
+  await submit(() => authStore.loginWithGoogle(), 'Une erreur est survenue lors de l’inscription avec Google.');
+  isGoogleLoading.value = false;
 }
 </script>

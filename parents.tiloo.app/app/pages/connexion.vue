@@ -1,4 +1,5 @@
 <script setup lang="ts">
-// Rediriger /connexion vers / pour éviter la duplication
-navigateTo('/');
+definePageMeta({ redirect: '/' });
 </script>
+
+<template><div /></template>

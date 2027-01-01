@@ -19,11 +19,11 @@ export const getFirebaseApp = (): FirebaseApp => {
     if (getApps().length === 0) {
       firebaseAppInstance = initializeApp(config);
     } else {
-      firebaseAppInstance = getApps()[0];
+      firebaseAppInstance = getApps()[0]!;
     }
-    firebaseAuthInstance = getAuth(firebaseAppInstance);
+    firebaseAuthInstance = getAuth(firebaseAppInstance!);
   }
-  return firebaseAppInstance;
+  return firebaseAppInstance!;
 };
 
 export const getFirebaseAuth = () => {

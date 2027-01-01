@@ -14,6 +14,8 @@ import { CommandsModule } from './modules/commands/commands.module.js';
 import { SynchronizationModule } from './modules/synchronization/synchronization.module.js';
 import { ActivitiesModule } from './modules/activities/activities.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { ParentsModule } from './modules/parents/parents.module.js';
+import { RequestsModule } from './modules/requests/requests.module.js';
 import { EducationModule } from './modules/education/education.module.js';
 import { AdministrationModule } from './modules/administration/administration.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
@@ -50,6 +52,8 @@ import { DatabaseRequestContextMiddleware } from './shared/infrastructure/databa
     SynchronizationModule,
     ActivitiesModule,
     NotificationsModule,
+    ParentsModule,
+    RequestsModule,
     EducationModule,
     AdministrationModule,
     AuditModule,

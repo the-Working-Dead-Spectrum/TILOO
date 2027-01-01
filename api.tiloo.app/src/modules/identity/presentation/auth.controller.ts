@@ -60,6 +60,7 @@ export class AuthController {
         code: 'USER_NOT_AUTHENTICATED',
       });
     }
+
     const firebaseUid = token.firebaseUid;
     const email = token.email;
     const emailVerified = token.emailVerified ?? false;
@@ -73,6 +74,7 @@ export class AuthController {
         code: 'USER_NOT_AUTHENTICATED',
       });
     }
+
 
     // Reject conflicting identity information supplied by the client. The body
     // may only repeat the token's own email/firebaseUid; anything else is an
@@ -101,6 +103,92 @@ export class AuthController {
       firebaseUid,
       email,
       emailVerified,
+    });
+  }
+
+  @Post('parent/sync')
+  @UseGuards(FirebaseTokenGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  async syncParent(
+    @Request() req: AuthenticatedRequest,
+    @Body(new ValidationPipe()) body?: SyncFirebaseBodyDto,
+  ): Promise<SyncFirebaseOutput> {
+    const token = req.user;
+    if (!token?.firebaseUid || !token.email) {
+      throw new Rfc9457Exception({
+        type: 'https://api.tiloo.app/errors/unauthorized',
+        title: 'Unauthorized',
+        status: 401,
+        detail: 'Utilisateur non authentifié.',
+        code: 'USER_NOT_AUTHENTICATED',
+      });
+    }
+    if (body?.firebaseUid !== undefined && body.firebaseUid !== token.firebaseUid) {
+      throw new Rfc9457Exception({
+        type: 'https://api.tiloo.app/errors/identity-mismatch',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'The firebaseUid in the request body does not match the authenticated token.',
+        code: 'IDENTITY_MISMATCH',
+      });
+    }
+    if (body?.email !== undefined && body.email !== token.email) {
+      throw new Rfc9457Exception({
+        type: 'https://api.tiloo.app/errors/identity-mismatch',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'The email in the request body does not match the authenticated token.',
+        code: 'IDENTITY_MISMATCH',
+      });
+    }
+    return this.authService.syncFirebase({
+      firebaseUid: token.firebaseUid,
+      email: token.email,
+      emailVerified: token.emailVerified ?? false,
+    });
+  }
+
+  @Post('admin/sync')
+  @UseGuards(FirebaseTokenGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  async syncAdmin(
+    @Request() req: AuthenticatedRequest,
+    @Body(new ValidationPipe()) body?: SyncFirebaseBodyDto,
+  ): Promise<SyncFirebaseOutput> {
+    const token = req.user;
+    if (!token?.firebaseUid || !token.email) {
+      throw new Rfc9457Exception({
+        type: 'https://api.tiloo.app/errors/unauthorized',
+        title: 'Unauthorized',
+        status: 401,
+        detail: 'Utilisateur non authentifié.',
+        code: 'USER_NOT_AUTHENTICATED',
+      });
+    }
+    if (body?.firebaseUid !== undefined && body.firebaseUid !== token.firebaseUid) {
+      throw new Rfc9457Exception({
+        type: 'https://api.tiloo.app/errors/identity-mismatch',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'The firebaseUid in the request body does not match the authenticated token.',
+        code: 'IDENTITY_MISMATCH',
+      });
+    }
+    if (body?.email !== undefined && body.email !== token.email) {
+      throw new Rfc9457Exception({
+        type: 'https://api.tiloo.app/errors/identity-mismatch',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'The email in the request body does not match the authenticated token.',
+        code: 'IDENTITY_MISMATCH',
+      });
+    }
+    return this.authService.syncAdmin({
+      firebaseUid: token.firebaseUid,
+      email: token.email,
+      emailVerified: token.emailVerified ?? false,
     });
   }
 

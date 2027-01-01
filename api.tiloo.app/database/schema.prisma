@@ -5,6 +5,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model Family {
@@ -37,6 +38,7 @@ model Guardian {
   displayName       String?         @map("display_name")
   photoUrl          String?         @map("photo_url")
   status            String          @default("active")
+  accountType       String          @default("parent") @map("account_type")
   mfaEnabled        Boolean         @default(false) @map("mfa_enabled")
   mfaSecret         String?         @map("mfa_secret")
   mfaType           String?         @map("mfa_type")
@@ -84,8 +86,9 @@ model Child {
   avatar          String?
   ageBand         String            @default("6-9") @map("age_band")
   language        String            @default("fr")
-  profileCode     String?           @map("profile_code")
-  isActive        Boolean           @default(true) @map("is_active")
+profileCode     String?           @map("profile_code")
+  dailyLimitMinutes Int           @default(120) @map("daily_limit_minutes")
+  isActive        Boolean         @default(true) @map("is_active")
   createdAt       DateTime          @default(now()) @map("created_at")
   updatedAt       DateTime          @updatedAt @map("updated_at")
   devices         DeviceProfile[]
@@ -102,14 +105,14 @@ model Child {
 
 model Device {
   id           String          @id() @default(uuid()) @db.Uuid
-  familyId     String          @db.Uuid
+  familyId     String          @db.Uuid @map("family_id")
   family       Family          @relation(fields: [familyId], references: [id])
   name         String
-  deviceToken  String          @unique
-  isActive     Boolean         @default(true)
-  lastSyncAt   DateTime?
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  deviceToken  String          @unique @map("device_token")
+  isActive     Boolean         @default(true) @map("is_active")
+  lastSyncAt   DateTime?       @map("last_sync_at")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
   profiles     DeviceProfile[]
   pushTokens   PushToken[]
   commands     Command[]
@@ -118,48 +121,55 @@ model Device {
   UsageSession UsageSession[]
   Activity     Activity[]
   Notification Notification[]
+
+  @@map("devices")
 }
 
 model DeviceProfile {
   id        String   @id() @default(uuid()) @db.Uuid
-  deviceId  String   @db.Uuid
+  deviceId  String   @db.Uuid @map("device_id")
   device    Device   @relation(fields: [deviceId], references: [id])
-  childId   String   @db.Uuid
+  childId   String   @db.Uuid @map("child_id")
   child     Child    @relation(fields: [childId], references: [id])
-  isActive  Boolean  @default(false)
-  createdAt DateTime @default(now())
+  isActive  Boolean  @default(false) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@unique([deviceId, childId])
+  @@map("device_profiles")
 }
 
 model Policy {
   id          String     @id() @default(uuid()) @db.Uuid
-  childId     String     @db.Uuid
+  childId     String     @db.Uuid @map("child_id")
   child       Child      @relation(fields: [childId], references: [id])
-  familyId    String     @db.Uuid
+  familyId    String     @db.Uuid @map("family_id")
   family      Family     @relation(fields: [familyId], references: [id])
   version     Int        @default(1)
   status      String     @default("DRAFT")
-  publishedAt DateTime?
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  publishedAt DateTime?  @map("published_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
   appRules    AppRule[]
   siteRules   SiteRule[]
   auditLogs   AuditLog[]
+
+  @@map("policies")
 }
 
 model AppRule {
   id          String   @id() @default(uuid()) @db.Uuid
-  policyId    String   @db.Uuid
+  policyId    String   @db.Uuid @map("policy_id")
   policy      Policy   @relation(fields: [policyId], references: [id])
-  childId     String   @db.Uuid
+  childId     String   @db.Uuid @map("child_id")
   child       Child    @relation(fields: [childId], references: [id])
-  appName     String
-  packageName String?
+  appName     String   @map("app_name")
+  packageName String?  @map("package_name")
   state       String   @default("BLOCKED")
-  dailyLimit  Int?     @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  dailyLimit  Int?     @default(0) @map("daily_limit")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("app_rules")
 }
 
 model InstalledApp {
@@ -174,41 +184,53 @@ model InstalledApp {
 }
 
 model UsageSession {
-  id        String    @id() @default(uuid()) @db.Uuid
-  childId   String    @db.Uuid
-  child     Child     @relation(fields: [childId], references: [id])
-  deviceId  String    @db.Uuid
-  device    Device    @relation(fields: [deviceId], references: [id])
-  appName   String?
-  startAt   DateTime
-  endAt     DateTime?
-  duration  Int       @default(0)
-  createdAt DateTime  @default(now())
+  id        String   @id() @default(uuid()) @db.Uuid
+  childId   String   @db.Uuid @map("child_id")
+  child     Child    @relation(fields: [childId], references: [id])
+  deviceId  String   @db.Uuid @map("device_id")
+  device    Device   @relation(fields: [deviceId], references: [id])
+  appName   String?  @map("app_name")
+  startAt   DateTime @map("start_at")
+  endAt     DateTime? @map("end_at")
+  duration  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("usage_sessions")
 }
 
 model TimeGrant {
   id        String   @id() @default(uuid()) @db.Uuid
-  childId   String   @db.Uuid
+  childId   String   @db.Uuid @map("child_id")
   child     Child    @relation(fields: [childId], references: [id])
-  grantedBy String   @db.Uuid
+  grantedBy String   @db.Uuid @map("granted_by")
   guardian  Guardian @relation(fields: [grantedBy], references: [id])
   minutes   Int
-  expiresAt DateTime
-  isUsed    Boolean  @default(false)
-  createdAt DateTime @default(now())
+  expiresAt DateTime @map("expires_at")
+  isUsed    Boolean  @default(false) @map("is_used")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("time_grants")
 }
 
 model ChildRequest {
-  id        String    @id() @default(uuid()) @db.Uuid
-  childId   String    @db.Uuid
-  child     Child     @relation(fields: [childId], references: [id])
-  type      String    @default("TIME")
-  status    String    @default("PENDING")
-  decision  String?
-  decidedAt DateTime?
-  decidedBy String?
-  expiresAt DateTime
-  createdAt DateTime  @default(now())
+  id             String    @id @default(uuid()) @db.Uuid
+  childId        String    @db.Uuid @map("child_id")
+  child          Child     @relation(fields: [childId], references: [id])
+  type           String    @default("TIME")
+  status         String    @default("PENDING")
+  decision       String?
+  minutes        Int?
+  targetApp      String?   @map("target_app")
+  targetUrl      String?   @map("target_url")
+  note           String?
+  decidedAt      DateTime? @map("decided_at")
+  decidedBy      String?   @db.Uuid @map("decided_by")
+  expiresAt      DateTime  @map("expires_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  idempotencyKey String?   @unique @map("idempotency_key")
+
+  @@index([childId, status])
+  @@map("child_requests")
 }
 
 model Command {
@@ -237,11 +259,13 @@ model CommandAck {
 
 model SiteRule {
   id        String   @id() @default(uuid()) @db.Uuid
-  policyId  String   @db.Uuid
+  policyId  String   @db.Uuid @map("policy_id")
   policy    Policy   @relation(fields: [policyId], references: [id])
   url       String
   state     String   @default("ALLOWED")
-  createdAt DateTime @default(now())
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("site_rules")
 }
 
 model Content {
@@ -261,10 +285,12 @@ model Content {
 
 model PushToken {
   id        String   @id() @default(uuid()) @db.Uuid
-  deviceId  String   @db.Uuid
+  deviceId  String   @db.Uuid @map("device_id")
   device    Device   @relation(fields: [deviceId], references: [id])
   token     String   @unique
-  createdAt DateTime @default(now())
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("push_tokens")
 }
 
 model SyncEvent {
@@ -330,15 +356,17 @@ model Activity {
 
 model Notification {
   id         String    @id() @default(uuid()) @db.Uuid
-  guardianId String?   @db.Uuid
+  guardianId String?   @db.Uuid @map("guardian_id")
   guardian   Guardian? @relation(fields: [guardianId], references: [id])
-  deviceId   String?   @db.Uuid
+  deviceId   String?   @db.Uuid @map("device_id")
   device     Device?   @relation(fields: [deviceId], references: [id])
   type       String
   title      String
   body       String
-  isRead     Boolean   @default(false)
-  createdAt  DateTime  @default(now())
+  isRead     Boolean   @default(false) @map("is_read")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@map("notifications")
 }
 
 model ContentProgress {
@@ -354,13 +382,13 @@ model ContentProgress {
 
 model AuthProvider {
   id         String   @id() @default(uuid()) @db.Uuid
-  userId     String   @db.Uuid
+  userId     String   @db.Uuid @map("user_id")
   guardian   Guardian @relation(fields: [userId], references: [id])
   provider   String
-  providerUid String
+  providerUid String @map("provider_uid")
   email      String?
-  linkedAt   DateTime @default(now())
-  createdAt  DateTime @default(now())
+linkedAt DateTime @default(now()) @map("linked_at")
+  createdAt DateTime @default(now()) @map("created_at")
   @@map("user_auth_providers")
 }
 

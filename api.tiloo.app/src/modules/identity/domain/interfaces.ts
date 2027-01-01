@@ -18,7 +18,8 @@ export interface User {
   phoneNumber?: string;
   displayName?: string;
   photoUrl?: string;
-  status: 'active' | 'suspended' | 'deleted';
+  status: 'pending' | 'active' | 'suspended' | 'deleted';
+  accountType: 'parent' | 'admin';
   mfaEnabled: boolean;
   mfaSecret?: string;
   mfaType?: string;
@@ -34,6 +35,8 @@ export interface CreateUserInput {
   email: string;
   emailVerified?: boolean;
   familyId?: string;
+  status?: 'pending' | 'active' | 'suspended' | 'deleted';
+  accountType?: 'parent' | 'admin';
 }
 
 export interface UpdateUserInput {
@@ -44,6 +47,7 @@ export interface UpdateUserInput {
   displayName?: string;
   photoUrl?: string;
   status?: 'active' | 'suspended' | 'deleted';
+  accountType?: 'parent' | 'admin';
   mfaEnabled?: boolean;
   mfaSecret?: string | null;
   mfaType?: string;

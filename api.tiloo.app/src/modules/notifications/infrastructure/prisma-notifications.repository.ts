@@ -61,7 +61,7 @@ export class PrismaNotificationRepository implements NotificationRepository {
   async markRead(id: string, familyId?: string): Promise<void> {
     const where: any = { id };
     if (familyId) {
-      where.guardian = { familyId };
+      where.OR = [{ guardian: { familyId } }, { guardianId: null, device: { familyId } }];
     }
     await this.prisma.notification.update({
       where,

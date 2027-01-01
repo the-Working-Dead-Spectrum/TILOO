@@ -14,6 +14,7 @@ export interface Child {
   ageBand: string;
   language: string;
   profileCode?: string;
+  dailyLimitMinutes: number;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -25,6 +26,7 @@ export interface CreateChildInput {
   avatar?: string;
   ageBand: string;
   language: string;
+  dailyLimitMinutes?: number;
 }
 
 export interface UpdateChildInput {
@@ -32,5 +34,6 @@ export interface UpdateChildInput {
   avatar?: string;
   ageBand?: string;
   language?: string;
+  dailyLimitMinutes?: number;
   isActive?: boolean;
 }

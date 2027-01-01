@@ -49,6 +49,30 @@ export class FirebaseAuthGuard extends FirebaseTokenGuard {
       });
     }
 
+    const url = request.url ?? '';
+    const isAdminRoute =
+      url.startsWith('/api/v1/admin') ||
+      (url.startsWith('/api/v1/education/contents') && request.method !== 'GET');
+    const isProfileRoute = url.startsWith('/api/v1/auth/profile');
+    if (!isProfileRoute && isAdminRoute && dbUser.accountType !== 'admin') {
+      throw new Rfc9457Exception({
+        type: 'https://api.tiloo.app/errors/account-type-mismatch',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'Ce compte ne peut pas accéder au dashboard administrateur.',
+        code: 'ACCOUNT_TYPE_MISMATCH',
+      });
+    }
+    if (!isProfileRoute && !isAdminRoute && dbUser.accountType !== 'parent') {
+      throw new Rfc9457Exception({
+        type: 'https://api.tiloo.app/errors/account-type-mismatch',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'Ce compte ne peut pas accéder à l’interface parent.',
+        code: 'ACCOUNT_TYPE_MISMATCH',
+      });
+    }
+
     // 3. Vérifier que le compte est actif
     if (dbUser.status !== 'active') {
       throw new Rfc9457Exception({

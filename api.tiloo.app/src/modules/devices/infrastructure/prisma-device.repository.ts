@@ -15,7 +15,7 @@ export class PrismaDeviceRepository implements DeviceRepository {
   }
 
   async findByFamily(familyId: string): Promise<Device[]> {
-    const records = await this.prisma.device.findMany({ where: { familyId } });
+    const records = await this.prisma.device.findMany({ where: { familyId, isActive: true } });
     return records.map((record) => this.mapToDomain(record));
   }
 
@@ -33,7 +33,8 @@ export class PrismaDeviceRepository implements DeviceRepository {
   async delete(id: string, familyId?: string): Promise<void> {
     const where: any = { id };
     if (familyId) where.familyId = familyId;
-    await this.prisma.device.delete({ where });
+    // Soft delete: usage history and commands still reference the device.
+    await this.prisma.device.updateMany({ where, data: { isActive: false } });
   }
 
   private mapToDomain(record: any): Device {

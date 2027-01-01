@@ -2,6 +2,9 @@
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
+  // The Firebase session only exists in the browser: render on the client.
+  ssr: false,
+  devServer: { port: 3002 },
   modules: [
     '@nuxtjs/tailwindcss',
     '@pinia/nuxt'
