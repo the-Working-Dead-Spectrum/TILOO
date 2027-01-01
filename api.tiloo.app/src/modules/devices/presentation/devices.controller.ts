@@ -89,7 +89,7 @@ export class DevicesController {
   @ApiOperation({ summary: 'Unregister device' })
   @ApiResponse({ status: 200, description: 'Device unregistered' })
   async remove(@Param('deviceId') deviceId: string, @Request() req: AuthenticatedRequest): Promise<void> {
-    // DeviceProfile has no cascade: unlink first, otherwise the delete fails.
+    // Unlink the children, then deactivate: the device token is refused from now on.
     await this.pairingService.unlinkAll(deviceId, req.user!.familyId);
     await this.deviceService.remove(deviceId, req.user!.familyId);
   }

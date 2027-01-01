@@ -1,12 +1,5 @@
-import {
-  Controller,
-  Get,
-  Param,
-  UseGuards,
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-} from '@nestjs/common';
+import { Controller, Get, NotFoundException, Param, Request, UseGuards } from '@nestjs/common';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { DevicePairingService } from '../application/device-pairing.service.js';
 import { DeviceTokenGuard } from '../../../shared/infrastructure/guards/device-token.guard.js';
 import { ChildProfileDto } from './dtos/child-profile.dto.js';
@@ -20,7 +13,12 @@ export class DeviceProfilesController {
   @UseGuards(DeviceTokenGuard)
   @ApiOperation({ summary: 'Liste les profils enfants liés à un appareil' })
   @ApiResponse({ status: 200, type: [ChildProfileDto] })
-  async getProfiles(@Param('deviceId') deviceId: string) {
+  async getProfiles(
+    @Param('deviceId') deviceId: string,
+    @Request() req: { device: { id: string } },
+  ) {
+    // A device may only read its own profiles.
+    if (req.device.id !== deviceId) throw new NotFoundException('Device not found');
     return this.pairingService.getDeviceProfiles(deviceId);
   }
 }

@@ -24,6 +24,7 @@ class _ParentalGateState extends ConsumerState<ParentalGate> with WidgetsBinding
   bool _running = false;
   bool _paired = false;
   bool _needsPermission = false;
+  bool _needsOverlay = false;
   String _reason = '';
 
   @override
@@ -56,6 +57,7 @@ class _ParentalGateState extends ConsumerState<ParentalGate> with WidgetsBinding
       setState(() {
         _paired = status['paired'] as bool;
         _needsPermission = status['needsPermission'] as bool;
+        _needsOverlay = status['needsOverlay'] as bool;
         _reason = status['reason'] as String;
       });
       if (status['profilesChanged'] as bool) ref.invalidate(childProfileProvider);
@@ -72,7 +74,8 @@ class _ParentalGateState extends ConsumerState<ParentalGate> with WidgetsBinding
     // A successful pairing changes this provider: synchronise at once.
     ref.listen(deviceAssociationProvider, (_, __) => _tick());
 
-    final blocked = _paired && (_needsPermission || _reason.isNotEmpty);
+    final blocked =
+        _paired && (_needsPermission || _needsOverlay || _reason.isNotEmpty);
     return Stack(
       children: [
         widget.child,
@@ -85,7 +88,10 @@ class _ParentalGateState extends ConsumerState<ParentalGate> with WidgetsBinding
     final (icon, title, message) = _needsPermission
         ? (Icons.admin_panel_settings, 'Autorisation requise',
             'Un parent doit autoriser TILOO à accéder aux données d’utilisation.')
-        : _reason == 'LOCKED'
+        : _needsOverlay
+            ? (Icons.layers, 'Autorisation requise',
+                'Un parent doit autoriser TILOO à s’afficher par-dessus les autres applications.')
+            : _reason == 'LOCKED'
             ? (Icons.lock, 'Appareil verrouillé', 'Demande à tes parents de le réactiver.')
             : (Icons.bedtime, 'C’est fini pour aujourd’hui', 'Ton temps d’écran est écoulé.');
 
@@ -102,13 +108,18 @@ class _ParentalGateState extends ConsumerState<ParentalGate> with WidgetsBinding
               const SizedBox(height: 12),
               Text(message, textAlign: TextAlign.center),
               const SizedBox(height: 24),
-              if (_needsPermission)
+              if (_needsPermission || _needsOverlay)
                 FilledButton(
-                  onPressed: () => _channel.invokeMethod('openUsageSettings'),
+                  onPressed: () => _channel.invokeMethod(
+                      _needsPermission ? 'openUsageSettings' : 'openOverlaySettings'),
                   child: const Text('Ouvrir les réglages'),
                 )
               else
                 TextButton(onPressed: _tick, child: const Text('Vérifier à nouveau')),
+              TextButton(
+                onPressed: () => _channel.invokeMethod('openDialer'),
+                child: const Text('Téléphoner'),
+              ),
             ],
           ),
         ),

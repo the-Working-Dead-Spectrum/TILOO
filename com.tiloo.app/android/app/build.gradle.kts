@@ -5,6 +5,9 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// URL de l'API : ORG_GRADLE_PROJECT_TILOO_API_URL=http://192.168.1.10:3000 flutter run
+val tilooApiUrl = (project.findProperty("TILOO_API_URL") as String?) ?: "http://10.0.2.2:3000"
+
 android {
     namespace = "com.example.tiloo_app"
     compileSdk = flutter.compileSdkVersion
@@ -15,7 +18,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     defaultConfig {
+        buildConfigField("String", "API_BASE_URL", "\"$tilooApiUrl\"")
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.example.tiloo_app"
         // You can update the following values to match your application needs.

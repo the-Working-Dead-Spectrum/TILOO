@@ -2,7 +2,9 @@
 package com.example.tiloo_app.database
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
+import com.example.tiloo_app.BuildConfig
 import com.example.tiloo_app.keystore.KeystoreHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,10 +21,8 @@ class DeviceRepositoryImpl(
     private val deviceDao = database.deviceDao()
     private val deviceProfileDao = database.deviceProfileDao()
 
-    // À configurer selon l'environnement de déploiement.
-    // Émulateur Android : 10.0.2.2 pointe vers localhost de la machine hôte.
-    // Appareil physique : remplacer par l'adresse IP de la machine.
-    private val baseUrl = "http://10.0.2.2:3000"
+    // Défini à la compilation (voir app/build.gradle.kts).
+    private val baseUrl = BuildConfig.API_BASE_URL
 
     suspend fun validatePairingCode(code: String): String =
         withContext(Dispatchers.IO) {
@@ -42,9 +42,10 @@ class DeviceRepositoryImpl(
                 connection.readTimeout = 15000
 
                 // Le serveur attend "code" et "name" (recommandations-tiloo.md §3.1)
+                val modelName = deviceModelName()
                 val body = JSONObject()
                     .put("code", code)
-                    .put("name", "TILOO Device")
+                    .put("name", modelName)
                     .toString()
 
                 connection.outputStream.use { output ->
@@ -98,7 +99,7 @@ class DeviceRepositoryImpl(
 
                 val familyId = json.optString("familyId")
                 val deviceName = json.optString("name")
-                    .ifBlank { "Mon appareil" }
+                    .ifBlank { modelName }
 
                 val now = java.time.Instant.now().toString()
 
@@ -130,6 +131,17 @@ class DeviceRepositoryImpl(
                 connection?.disconnect()
             }
         }
+
+    /** Fabricant et modèle, ex. « Samsung SM-A546B ». L'API limite le nom à 50 caractères. */
+    private fun deviceModelName(): String {
+        val maker = Build.MANUFACTURER.orEmpty().trim()
+        val model = Build.MODEL.orEmpty().trim()
+        val full = if (model.startsWith(maker, ignoreCase = true)) model else "$maker $model"
+        return full.trim()
+            .replaceFirstChar { it.uppercase() }
+            .take(50)
+            .ifBlank { "Appareil Android" }
+    }
 
     suspend fun getStoredDeviceToken(): String? {
         return keystore.getDeviceToken()

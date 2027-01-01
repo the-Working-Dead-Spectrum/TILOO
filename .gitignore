@@ -17,6 +17,9 @@ package-lock.json
 dist/
 build/
 
+# patch
+patch/
+
 # Environment variables
 .env
 !.env.example
@@ -83,7 +86,7 @@ api_guideline.md
 apps_guideline.md
 db_guideline.md
 parent_guideline.md
-screens/
+/screens/
 *.pdf
 
 # Database SQL files
