@@ -56,6 +56,13 @@ export class DeviceSyncService {
     };
   }
 
+  /** The child picks a pet on the tablet; only a child linked to it can be changed. */
+  async setAvatar(deviceId: string, childId: string, avatar: string): Promise<void> {
+    const link = await this.prisma.deviceProfile.findFirst({ where: { deviceId, childId } });
+    if (!link) throw new NotFoundException('Child not linked to this device');
+    await this.prisma.child.update({ where: { id: childId }, data: { avatar } });
+  }
+
   /** The device sends its running total for the day: one row per child and day. */
   async recordUsage(deviceId: string, childId: string, date: string, minutes: number): Promise<void> {
     const link = await this.prisma.deviceProfile.findFirst({ where: { deviceId, childId } });

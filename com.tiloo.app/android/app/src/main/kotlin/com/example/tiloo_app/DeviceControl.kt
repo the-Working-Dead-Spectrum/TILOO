@@ -5,6 +5,7 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.os.Process
+import android.provider.Settings
 import android.util.Log
 import com.example.tiloo_app.database.ChildProfileEntity
 import com.example.tiloo_app.database.ChildProfileRepositoryImpl
@@ -25,9 +26,44 @@ class DeviceControl(
     private val baseUrl: String,
 ) {
     private val prefs = context.getSharedPreferences("tiloo_control", Context.MODE_PRIVATE)
-    private val mutex = Mutex()
+    // Kept apart from "tiloo_control", which is cleared every day.
+    private val pendingAvatars = context.getSharedPreferences("tiloo_avatars", Context.MODE_PRIVATE)
 
-    suspend fun tick(): Map<String, Any> = mutex.withLock {
+    private companion object {
+        // Shared by the activity and the service: one tick at a time.
+        val mutex = Mutex()
+        // Set when profiles changed and the Flutter UI has not been told yet.
+        var uiRefreshPending = false
+    }
+
+    /** [forUi] is true when Flutter asks: only then is a profile change consumed. */
+    suspend fun tick(forUi: Boolean = false): Map<String, Any> = mutex.withLock {
+        val result = runTick()
+        if (result["profilesChanged"] == true) uiRefreshPending = true
+        val changed = forUi && uiRefreshPending
+        if (changed) uiRefreshPending = false
+        result + ("profilesChanged" to changed)
+    }
+
+    /** Stores the child's pet on the tablet; the next tick sends it to the server. */
+    suspend fun chooseAvatar(childId: String, avatar: String) = mutex.withLock {
+        val profile = profiles.getProfileById(childId) ?: return@withLock
+        pendingAvatars.edit().putString(childId, avatar).apply()
+        profiles.saveProfile(profile.copy(avatarId = avatar))
+    }
+
+    private fun sendPendingAvatars(token: String) {
+        for ((childId, avatar) in pendingAvatars.all) {
+            val body = JSONObject().put("avatar", avatar as String).toString()
+            val (code, _) = request("PUT", "/api/v1/device/children/$childId/avatar", token, body)
+            // 400 and 404 will never succeed: drop them too.
+            if (code in 200..299 || code == 400 || code == 404) {
+                pendingAvatars.edit().remove(childId).apply()
+            }
+        }
+    }
+
+    private suspend fun runTick(): Map<String, Any> {
         val token = devices.getStoredDeviceToken()
         if (token.isNullOrBlank() || devices.getCurrentDevice()?.isActive != true) {
             return status(paired = false)
@@ -35,12 +71,18 @@ class DeviceControl(
 
         var changed = false
         try {
+            sendPendingAvatars(token)
+        } catch (e: Exception) {
+            Log.w("TILOO_SYNC", "Avatar upload failed: ${e.message}")
+        }
+        try {
             val (code, body) = request("GET", "/api/v1/device/sync", token, null)
             if (code == 401) {
                 // The parent removed this device.
                 devices.clearDeviceAssociation()
                 profiles.getAllProfiles().forEach { profiles.deleteProfile(it.id) }
                 prefs.edit().clear().apply()
+                pendingAvatars.edit().clear().apply()
                 return status(paired = false, changed = true)
             }
             if (code in 200..299) {
@@ -84,7 +126,7 @@ class DeviceControl(
                 if (total >= allowed) reason = "TIME_UP"
             }
         }
-        status(true, changed, reason = reason)
+        return status(true, changed, reason = reason)
     }
 
     /** Mirrors the server list, unlinked children included. The local active choice is kept. */
@@ -102,7 +144,9 @@ class DeviceControl(
                 id = p.getString("id"),
                 nickname = p.getString("pseudonym"),
                 ageGroupIndex = when (p.getString("ageBand")) { "3-5" -> 0; "10-13" -> 2; else -> 1 },
-                avatarId = if (p.isNull("avatar")) "otter" else p.getString("avatar"),
+                // A choice not yet sent wins over the server. Empty: not chosen yet.
+                avatarId = pendingAvatars.getString(p.getString("id"), null)
+                    ?: if (p.isNull("avatar")) "" else p.getString("avatar"),
                 languageCode = p.optString("language", "fr"),
                 isActive = p.getString("id") == keptActive,
                 createdAt = old?.createdAt,
@@ -121,25 +165,38 @@ class DeviceControl(
     private fun countUsage(today: String, childId: String?): Long {
         if (prefs.getString("day", null) != today) {
             val rules = prefs.getString("rules", null)
-            prefs.edit().clear().putString("rules", rules).putString("day", today).apply()
+            val since = prefs.getLong("trackingSince", 0L)
+            prefs.edit().clear()
+                .putString("rules", rules)
+                .putString("day", today)
+                .putLong("trackingSince", since)
+                .apply()
         }
-        val total = foregroundSeconds()
+        if (childId == null) {
+            prefs.edit().remove("trackingSince").remove("lastTotal").apply()
+            return 0L
+        }
+        // Nothing used before a child was first seen on this device is charged to them.
+        var since = prefs.getLong("trackingSince", 0L)
+        if (since == 0L) {
+            since = System.currentTimeMillis()
+            prefs.edit().putLong("trackingSince", since).remove("lastTotal").apply()
+        }
+        val total = foregroundSeconds(since)
         val delta = maxOf(0L, total - prefs.getLong("lastTotal", 0L))
         val edit = prefs.edit().putLong("lastTotal", total)
-        var used = 0L
-        if (childId != null) {
-            used = prefs.getLong("used_$childId", 0L) + delta
-            edit.putLong("used_$childId", used)
-        }
+        val used = prefs.getLong("used_$childId", 0L) + delta
+        edit.putLong("used_$childId", used)
         edit.apply()
         return used
     }
 
-    /** Time spent today (UTC) in apps other than TILOO. */
-    private fun foregroundSeconds(): Long {
+    /** Time spent today (UTC), from [since] on, in apps other than TILOO. */
+    private fun foregroundSeconds(since: Long): Long {
         val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val start = LocalDate.now(ZoneOffset.UTC).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
         val now = System.currentTimeMillis()
+        val from = maxOf(start, since)
         val events = manager.queryEvents(start, now)
         val event = UsageEvents.Event()
         val open = mutableMapOf<String, Long>()
@@ -151,10 +208,12 @@ class DeviceControl(
             @Suppress("DEPRECATION")
             when (event.eventType) {
                 UsageEvents.Event.MOVE_TO_FOREGROUND -> open[key] = event.timeStamp
-                UsageEvents.Event.MOVE_TO_BACKGROUND -> open.remove(key)?.let { total += event.timeStamp - it }
+                UsageEvents.Event.MOVE_TO_BACKGROUND -> open.remove(key)?.let {
+                    total += maxOf(0L, event.timeStamp - maxOf(it, from))
+                }
             }
         }
-        open.values.forEach { total += now - it }
+        open.values.forEach { total += maxOf(0L, now - maxOf(it, from)) }
         return total / 1000
     }
 
@@ -196,6 +255,7 @@ class DeviceControl(
         "paired" to paired,
         "profilesChanged" to changed,
         "needsPermission" to needsPermission,
+        "needsOverlay" to (paired && !Settings.canDrawOverlays(context)),
         "reason" to reason,
     )
 }

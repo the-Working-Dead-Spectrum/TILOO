@@ -7,7 +7,7 @@ const mockPrismaDevice = {
   findUnique: vi.fn(),
   findMany: vi.fn(),
   create: vi.fn(),
-  delete: vi.fn(),
+  updateMany: vi.fn(),
 };
 
 const mockPrismaService = {
@@ -73,7 +73,7 @@ describe('PrismaDeviceRepository', () => {
 
       const result = await repository.findByFamily('fam-1');
 
-      expect(mockPrismaDevice.findMany).toHaveBeenCalledWith({ where: { familyId: 'fam-1' } });
+      expect(mockPrismaDevice.findMany).toHaveBeenCalledWith({ where: { familyId: 'fam-1', isActive: true } });
       expect(result).toHaveLength(2);
     });
 
@@ -112,12 +112,15 @@ describe('PrismaDeviceRepository', () => {
   });
 
   describe('delete', () => {
-    it('should delete a device', async () => {
-      mockPrismaDevice.delete.mockResolvedValue({});
+    it('should deactivate a device and keep its history', async () => {
+      mockPrismaDevice.updateMany.mockResolvedValue({ count: 1 });
 
       await repository.delete('device-1');
 
-      expect(mockPrismaDevice.delete).toHaveBeenCalledWith({ where: { id: 'device-1' } });
+      expect(mockPrismaDevice.updateMany).toHaveBeenCalledWith({
+        where: { id: 'device-1' },
+        data: { isActive: false },
+      });
     });
   });
 });

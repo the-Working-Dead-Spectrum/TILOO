@@ -33,7 +33,7 @@ class MainActivity : FlutterActivity() {
     private val launcherChannelName = "com.tiloo.app/launcher"
     private val profileChannelName = "com.tiloo.app/profile"
     private val deviceChannelName = "com.tiloo.app/device"
-    private val baseUrl = "http://10.0.2.2:3000"
+    private val baseUrl = BuildConfig.API_BASE_URL
 
     private lateinit var profileRepository: ChildProfileRepositoryImpl
     private lateinit var deviceRepository: DeviceRepositoryImpl
@@ -56,15 +56,47 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "tick" -> CoroutineScope(Job() + Dispatchers.IO).launch {
                     try {
-                        val status = control.tick()
-                        mainHandler.post { result.success(status) }
+                        val status = control.tick(forUi = true)
+                        mainHandler.post {
+                            if (status["paired"] == true) ControlService.start(context)
+                            result.success(status)
+                        }
                     } catch (e: Exception) {
                         Log.e("TILOO_CONTROL", "Tick failed", e)
                         mainHandler.post { result.error("CONTROL_ERROR", e.message, null) }
                     }
                 }
+                "chooseAvatar" -> {
+                    val childId = call.argument<String>("childId")
+                    val avatar = call.argument<String>("avatar")
+                    if (childId.isNullOrBlank() || avatar.isNullOrBlank()) {
+                        result.error("INVALID_ARGS", "childId et avatar requis.", null)
+                    } else {
+                        CoroutineScope(Job() + Dispatchers.IO).launch {
+                            try {
+                                control.chooseAvatar(childId, avatar)
+                                mainHandler.post { result.success(null) }
+                            } catch (e: Exception) {
+                                mainHandler.post { result.error("CONTROL_ERROR", e.message, null) }
+                            }
+                        }
+                    }
+                }
                 "openUsageSettings" -> {
                     startActivity(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                    result.success(null)
+                }
+                "openOverlaySettings" -> {
+                    startActivity(
+                        Intent(
+                            android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            android.net.Uri.parse("package:$packageName")
+                        )
+                    )
+                    result.success(null)
+                }
+                "openDialer" -> {
+                    startActivity(Intent(Intent.ACTION_DIAL))
                     result.success(null)
                 }
                 else -> result.notImplemented()

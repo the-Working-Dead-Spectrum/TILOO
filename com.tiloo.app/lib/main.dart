@@ -4,29 +4,23 @@ import 'package:go_router/go_router.dart';
 import 'package:tiloo_app/core/constants/app_constants.dart';
 import 'package:tiloo_app/core/theme/app_theme.dart';
 import 'package:tiloo_app/features/control/parental_gate.dart';
-import 'package:tiloo_app/features/device_association/presentation/screens/pairing_screen.dart';
-import 'package:tiloo_app/features/launcher/presentation/screens/launcher_home_page.dart';
-import 'package:tiloo_app/features/profiles/presentation/screens/child_profile_selection_page.dart';
+import 'package:tiloo_app/features/onboarding/presentation/child_flow.dart';
 
 void main() {
   runApp(const ProviderScope(child: TilooApp()));
 }
 
+// Every entry point goes through ChildFlow, which picks the right screen.
 final GoRouter _router = GoRouter(
-  initialLocation: AppRoutes.profileSelection,
+  initialLocation: AppRoutes.root,
   routes: [
-    GoRoute(
-      path: AppRoutes.profileSelection,
-      builder: (context, state) => const ChildProfileSelectionPage(),
-    ),
-    GoRoute(
-      path: AppRoutes.pairing,
-      builder: (context, state) => const PairingScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.launcher,
-      builder: (context, state) => const LauncherHomePage(),
-    ),
+    for (final path in [
+      AppRoutes.root,
+      AppRoutes.pairing,
+      AppRoutes.profileSelection,
+      AppRoutes.launcher,
+    ])
+      GoRoute(path: path, builder: (context, state) => const ChildFlow()),
   ],
 );
 

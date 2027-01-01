@@ -60,7 +60,7 @@ export class ParentsService {
         take: 50,
       }),
       this.prisma.device.findMany({
-        where: { familyId },
+        where: { familyId, isActive: true },
         include: { profiles: { select: { childId: true } } },
         orderBy: { createdAt: 'asc' },
       }),
